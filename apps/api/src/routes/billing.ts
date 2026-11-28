@@ -33,7 +33,6 @@ import {
   getDodoClient,
   getStripeClient,
   gatewayReadiness,
-  gatewayBillingOptions,
 } from "../lib/billing-providers.js";
 import {
   getGatewayContext,
@@ -66,6 +65,10 @@ const checkoutBody = z
     interval: z.enum(["month", "year"]),
     analytics: paymentAnalyticsInput.optional(),
     hostedCheckoutFlow: z.enum(["pay", "review"]).optional(),
+    expectedPrice: z.object({
+      amountMinor: z.number().int().min(100).max(100_000_000),
+      currency: z.enum(["USD", "INR"]),
+    }).strict().optional(),
     checkoutDetails: z.object({
       name: z.string().max(120).optional(),
       phone: z.string().max(32).optional(),
@@ -97,7 +100,7 @@ export const billingRoutes = new Hono<AppEnv>()
   .post("/webhooks/codingfrontend", codingFrontendWebhook)
   .post("/checkout", zValidator("json", checkoutBody), async (c) => {
     const session = c.get("session");
-    const { gateway, plan, interval, analytics, hostedCheckoutFlow = "review", checkoutDetails } = c.req.valid("json");
+    const { gateway, plan, interval, analytics, hostedCheckoutFlow = "review", checkoutDetails, expectedPrice } = c.req.valid("json");
     if (!session.businessProfileId) {
       return c.json(
         {
@@ -140,11 +143,10 @@ export const billingRoutes = new Hono<AppEnv>()
       );
     }
 
-    const selectedProductId = await configuredCheckoutProduct(
-      gateway,
-      interval,
-      context,
-    );
+    const catalogPlan = readiness.hostedPlans?.find((plan) => plan.billingIntervalUnit === interval);
+    const selectedProductId = gateway === "codingfrontend"
+      ? catalogPlan?.slug
+      : await configuredCheckoutProduct(gateway, interval, context);
     if (!selectedProductId) {
       return c.json(
         {
@@ -186,7 +188,7 @@ export const billingRoutes = new Hono<AppEnv>()
         409,
       );
     }
-    if (gateway === "codingfrontend") {
+    if (gateway === "codingfrontend" && catalogPlan) {
       c.header("Cache-Control", "private, no-store");
       const billing = await db.billingAddress.findUnique({
         where: { userId: session.userId },
@@ -218,7 +220,6 @@ export const billingRoutes = new Hono<AppEnv>()
         }, 422);
       }
 
-      const option = (await gatewayBillingOptions(gateway, context)).find((item) => item.interval === interval);
       let hostedPlan;
       try {
         hostedPlan = await fetchCodingFrontendPlan(context, interval, selectedProductId);
@@ -228,10 +229,11 @@ export const billingRoutes = new Hono<AppEnv>()
           error: { code: "provider_error", message: "CodingFrontend checkout is temporarily unavailable." },
         }, 502);
       }
-      if (!option || option.amountMinor !== hostedPlan.amount || option.currency !== hostedPlan.currency) {
+      if (catalogPlan.amount !== hostedPlan.amount || catalogPlan.currency !== hostedPlan.currency ||
+          (expectedPrice && (expectedPrice.amountMinor !== hostedPlan.amount || expectedPrice.currency !== hostedPlan.currency))) {
         return c.json({
           ok: false,
-          error: { code: "billing_price_changed", message: "This plan's price needs to be verified again. Contact billing support." },
+          error: { code: "billing_price_changed", message: "This plan’s price changed. Reload billing to review the updated price before paying." },
         }, 409);
       }
       if (direct && name && phone && (!savedName || !savedPhone)) {

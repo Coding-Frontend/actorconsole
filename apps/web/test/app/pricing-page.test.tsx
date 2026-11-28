@@ -25,7 +25,8 @@ describe("pricing page", () => {
           .getByRole("link", { name: signedIn ? /Open dashboard/ : /Create a free account/ })
           .getAttribute("href"),
       ).toBe(signedIn ? "/dashboard" : "/signup");
-      expect(screen.getByText(/enter your billing address/)).toBeTruthy();
+      expect(screen.getByText(/choose monthly or yearly Pro/)).toBeTruthy();
+      expect(screen.getByText(/prepaid Pro expires automatically/i)).toBeTruthy();
     },
   );
 });

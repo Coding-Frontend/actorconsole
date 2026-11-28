@@ -188,6 +188,9 @@ export function BillingCard({
           interval: offer.option.interval,
           ...(analytics ? { analytics } : {}),
           ...(flow ? { hostedCheckoutFlow: flow } : {}),
+          ...(flow && offer.option.amountMinor !== undefined && offer.option.currency ? {
+            expectedPrice: { amountMinor: offer.option.amountMinor, currency: offer.option.currency },
+          } : {}),
           ...(details ? { checkoutDetails: details } : {}),
         }),
       });

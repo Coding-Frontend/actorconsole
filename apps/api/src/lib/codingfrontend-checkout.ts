@@ -9,14 +9,26 @@ const liveOrigin = "https://codingfrontend.in";
 export const codingFrontendSecretKey = (interval: BillingInterval) =>
   `codingfrontend_webhook_secret_${interval}`;
 
-const hostedPlan = z.object({
+const catalogPlan = z.object({
   slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/),
   amount: z.number().int().min(100).max(100_000_000),
   currency: z.enum(["USD", "INR"]),
+  billingInterval: z.literal(1),
+  billingIntervalUnit: z.enum(["month", "year"]),
+});
+const hostedPlan = catalogPlan.extend({
   mode: z.enum(["test", "live"]),
   returnUrl: z.string().url(),
   webhookUrl: z.string().url(),
 });
+const hostedCatalog = z.object({
+  mode: z.enum(["test", "live"]).nullable(),
+  plans: z.array(catalogPlan.extend({ checkoutAvailable: z.boolean() })).max(2),
+}).refine(({ plans }) =>
+  new Set(plans.map((plan) => plan.slug)).size === plans.length &&
+  new Set(plans.map((plan) => plan.billingIntervalUnit)).size === plans.length,
+);
+export type CodingFrontendPlan = z.infer<typeof catalogPlan>;
 
 function sign(secret: string, message: string) {
   return createHmac("sha256", secret).update(message).digest("hex");
@@ -35,13 +47,9 @@ export function verifyCodingFrontendEvent(
   return timingSafeEqual(expected, Buffer.from(signature, "hex"));
 }
 
-export async function codingFrontendCredentials(context: GatewayContext, interval: BillingInterval) {
-  const [value, secret] = await Promise.all([
-    getPaymentSetting("codingfrontend_origin", context),
-    getPaymentSetting(codingFrontendSecretKey(interval), context),
-  ]);
-  if (!value || !secret || !/^[a-f0-9]{64}$/.test(secret))
-    throw new Error("Set the CodingFrontend origin and the plan’s signing secret.");
+async function codingFrontendOrigin(context: GatewayContext) {
+  const value = await getPaymentSetting("codingfrontend_origin", context);
+  if (!value) throw new Error("Set the CodingFrontend origin.");
   const url = new URL(value);
   if (url.protocol !== "https:" || url.username || url.password || url.port ||
       url.pathname !== "/" || url.search || url.hash ||
@@ -49,7 +57,31 @@ export async function codingFrontendCredentials(context: GatewayContext, interva
         !(url.hostname.endsWith(".workers.dev") ||
           (url.hostname.endsWith(".codingfrontend.in") && url.hostname !== "www.codingfrontend.in"))))
     throw new Error("Use codingfrontend.in for live checkout and a test host under codingfrontend.in or workers.dev.");
-  return { origin: url.origin, secret };
+  return url.origin;
+}
+
+export async function codingFrontendCredentials(context: GatewayContext, interval: BillingInterval) {
+  const [origin, secret] = await Promise.all([
+    codingFrontendOrigin(context),
+    getPaymentSetting(codingFrontendSecretKey(interval), context),
+  ]);
+  if (!secret || !/^[a-f0-9]{64}$/.test(secret))
+    throw new Error("Set the CodingFrontend plan’s signing secret.");
+  return { origin, secret };
+}
+
+export async function fetchCodingFrontendCatalog(context: GatewayContext): Promise<CodingFrontendPlan[]> {
+  const origin = await codingFrontendOrigin(context);
+  const response = await fetch(new URL("/api/checkout/actorconsole-catalog", origin), {
+    redirect: "error",
+    signal: AbortSignal.timeout(2500),
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("The ActorConsole checkout catalog is unavailable.");
+  }
+  const catalog = hostedCatalog.parse(await response.json());
+  return catalog.mode === context.mode ? catalog.plans.filter((plan) => plan.checkoutAvailable) : [];
 }
 
 export async function fetchCodingFrontendPlan(
@@ -74,8 +106,8 @@ export async function fetchCodingFrontendPlan(
     throw new Error("CodingFrontend could not verify the signed plan. Check its slug, mode, and signing secret.");
   }
   const plan = hostedPlan.parse(await response.json());
-  if (plan.slug !== slug || plan.mode !== context.mode)
-    throw new Error("The CodingFrontend plan is configured for a different environment.");
+  if (plan.slug !== slug || plan.mode !== context.mode || plan.billingIntervalUnit !== interval)
+    throw new Error("The CodingFrontend plan does not match this environment or billing period.");
   if (!apiEnv.AUTH_URL) throw new Error("Set AUTH_URL to your ActorConsole public origin.");
   const actorOrigin = new URL(apiEnv.AUTH_URL).origin;
   const expectedWebhook = new URL("/api/billing/webhooks/codingfrontend", actorOrigin);

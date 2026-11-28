@@ -16,7 +16,7 @@ export const metadata: Metadata = createPageMetadata({
   image: "pricing",
 });
 
-// Pricing copy is admin-managed and must update without a redeploy.
+// Checkout offers are loaded from billing discovery at request time.
 export const dynamic = "force-dynamic";
 
 export default async function PricingPage() {
@@ -84,15 +84,15 @@ export default async function PricingPage() {
                   ],
                   [
                     "How does yearly billing work?",
-                    "Yearly subscriptions are charged for the full year. The monthly equivalent helps you compare costs; it is not a monthly payment. Any available savings are shown beside Yearly.",
+                    "Yearly billing charges the full year upfront. The monthly equivalent helps you compare costs. Any available savings are shown beside Yearly.",
                   ],
                   [
                     "How do I upgrade?",
-                    "Open workspace billing, choose your billing frequency and select Upgrade to Pro. Then enter your billing address and continue to checkout. Your workspace changes to Pro after payment is confirmed.",
+                    "Open workspace billing, choose monthly or yearly Pro, and follow the checkout prompt. Your workspace changes to Pro after payment is confirmed.",
                   ],
                   [
                     "Can I cancel my subscription?",
-                    "You can stop future renewals from workspace billing. Access continues until the end of the current subscription period.",
+                    "Prepaid Pro expires automatically at the end of your access period. For a recurring subscription, stop future renewals from workspace billing.",
                   ],
                 ].map(([question, answer]) => (
                   <details key={question} className="py-5 first:pt-0">

@@ -79,6 +79,7 @@ describe("BillingCard purchase choices", () => {
     expect(fetchMock.mock.calls[0][0]).toMatch(/billing\/checkout$/);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
       plan: "PRO", interval, gateway: "codingfrontend", hostedCheckoutFlow: "pay",
+      expectedPrice: { amountMinor: interval === "year" ? 19000 : 1900, currency: "USD" },
     });
   });
 
@@ -140,6 +141,7 @@ describe("BillingCard purchase choices", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(`${hostedUrl}#prefill=encrypted`));
     expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({
       plan: "PRO", interval: "month", gateway: "codingfrontend", hostedCheckoutFlow: "review",
+      expectedPrice: { amountMinor: 1900, currency: "USD" },
     });
   });
 

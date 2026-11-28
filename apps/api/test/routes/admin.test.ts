@@ -736,12 +736,9 @@ describe("Admin routes", () => {
     mockDb.paymentGateway.updateMany.mockResolvedValue({ count: 1 });
     const settings: Record<string, string> = {
       codingfrontend_live_origin: "https://codingfrontend.in",
-      codingfrontend_live_plan_slug_pro_month: "actorconsole-monthly",
-      codingfrontend_live_plan_slug_pro_year: "actorconsole-annual",
       codingfrontend_live_webhook_secret_month: "a".repeat(64),
       codingfrontend_live_webhook_secret_year: "b".repeat(64),
-      codingfrontend_live_pro_offer_month: JSON.stringify({ productId: "actorconsole-monthly", amountMinor: 1900, currency: "USD" }),
-      codingfrontend_live_pro_offer_year: JSON.stringify({ productId: "actorconsole-annual", amountMinor: 19900, currency: "USD" }),
+      codingfrontend_live_pro_offer_month: JSON.stringify({ productId: "old-slug", amountMinor: 700, currency: "INR" }),
     };
     mockGetIntegration.mockImplementation(async (key: string) => settings[key] ?? null);
     const enable = () => adminRequest("/admin/payment-gateways/codingfrontend", {
@@ -755,9 +752,13 @@ describe("Admin routes", () => {
       expect((await enable()).status).toBe(409);
       expect(mockDb.paymentGateway.updateMany).not.toHaveBeenCalled();
       fetch.mockImplementation(async (url: URL) => {
-        const slug = url.searchParams.get("plan");
+        const plans = [
+          { slug: "actorconsole-pro-monthly", amount: 1900, currency: "USD", billingInterval: 1, billingIntervalUnit: "month", checkoutAvailable: true },
+          { slug: "actorconsole-pro-yearly", amount: 19900, currency: "USD", billingInterval: 1, billingIntervalUnit: "year", checkoutAvailable: true },
+        ];
+        if (url.pathname.endsWith("/actorconsole-catalog")) return Response.json({ mode: "live", plans });
         return Response.json({
-          slug, amount: slug === "actorconsole-monthly" ? 1900 : 19900, currency: "USD", mode: "live",
+          ...plans.find((plan) => plan.slug === url.searchParams.get("plan")), mode: "live",
           returnUrl: "https://actorconsole.com/dashboard/settings/billing",
           webhookUrl: "https://actorconsole.com/api/billing/webhooks/codingfrontend?mode=live",
         });

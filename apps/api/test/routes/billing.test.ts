@@ -9,7 +9,6 @@ const {
   mockReadiness,
   mockDodoClient,
   mockConfiguredProduct,
-  mockBillingOptions,
   mockHostedPlan,
   mockStripeClient,
   mockGetIntegration,
@@ -46,7 +45,6 @@ const {
   mockReadiness: vi.fn(),
   mockDodoClient: vi.fn(),
   mockConfiguredProduct: vi.fn(),
-  mockBillingOptions: vi.fn(),
   mockHostedPlan: vi.fn(),
   mockStripeClient: vi.fn(),
   mockGetIntegration: vi.fn(),
@@ -65,7 +63,6 @@ vi.mock("../../src/lib/billing-providers.js", () => ({
   retrieveProviderSubscription: (...args: unknown[]) => mockRetrieveSubscription(...args),
   createProviderCheckout: (...args: unknown[]) => mockCreateCheckout(...args),
   configuredCheckoutProduct: (...args: unknown[]) => mockConfiguredProduct(...args),
-  gatewayBillingOptions: mockBillingOptions,
   cancelProviderSubscription: (...args: unknown[]) => mockCancel(...args),
   gatewayReadiness: (...args: unknown[]) => mockReadiness(...args),
   getDodoClient: (...args: unknown[]) => mockDodoClient(...args),
@@ -111,24 +108,30 @@ const applyUpdate = (row: any, data: any) => Object.fromEntries(Object.entries({
 
 describe("Provider-neutral billing routes", () => {
   const hostedPlan = {
-    slug: "actorconsole-monthly", origin: "https://codingfrontend.in",
+    slug: "actorconsole-pro-monthly", origin: "https://codingfrontend.in",
     secret: "a".repeat(64), amount: 1900, currency: "USD", mode: "live",
+    billingInterval: 1, billingIntervalUnit: "month",
   };
 
-  function mockHostedCheckout() {
+  function mockHostedCheckout(interval: "month" | "year" = "month") {
     mockDb.paymentGateway.findUnique.mockResolvedValue({
       key: "codingfrontend", name: "CodingFrontend Checkout", enabled: true, config: { mode: "live" },
     });
-    mockConfiguredProduct.mockResolvedValue("actorconsole-monthly");
-    mockBillingOptions.mockResolvedValue([{ interval: "month", amountMinor: 1900, currency: "USD" }]);
-    mockHostedPlan.mockResolvedValue(hostedPlan);
+    const plan = interval === "month" ? hostedPlan : {
+      ...hostedPlan, slug: "actorconsole-pro-yearly", amount: 19900, billingIntervalUnit: "year",
+    };
+    mockReadiness.mockResolvedValue({ ready: true, hostedPlans: [plan] });
+    mockHostedPlan.mockResolvedValue(plan);
+    return plan;
   }
 
-  function hostedCheckout(flow?: "pay" | "review", checkoutDetails?: { name?: string; phone?: string }) {
+  function hostedCheckout(flow?: "pay" | "review", checkoutDetails?: { name?: string; phone?: string },
+    interval: "month" | "year" = "month", expectedPrice?: { amountMinor: number; currency: string },
+  ) {
     return buildApp().request("/billing/checkout", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ gateway: "codingfrontend", plan: "PRO", interval: "month", hostedCheckoutFlow: flow, checkoutDetails }),
+      body: JSON.stringify({ gateway: "codingfrontend", plan: "PRO", interval, hostedCheckoutFlow: flow, checkoutDetails, expectedPrice }),
     });
   }
 
@@ -141,22 +144,26 @@ describe("Provider-neutral billing routes", () => {
     return JSON.parse(Buffer.concat([decipher.update(payload.subarray(28)), decipher.final()]).toString("utf8"));
   }
 
-  it.each(["pay", "review"] as const)("signs a six-field %s link and resumes the same workspace order", async (flow) => {
-    mockHostedCheckout();
+  it.each([
+    ["pay", "month"], ["review", "month"], ["pay", "year"], ["review", "year"],
+  ] as const)("signs a six-field %s link for the %s catalog plan and reuses the reservation", async (flow, interval) => {
+    const plan = mockHostedCheckout(interval);
+    const checkout = (nextFlow = flow, details?: { name?: string; phone?: string }) => hostedCheckout(nextFlow, details, interval);
     mockDb.billingAddress.findUnique.mockResolvedValue({
       address: "12 Main Street", city: "Chennai", country: "in", phone: "+14155552671",
     });
-    mockHostedPlan.mockResolvedValue({ ...hostedPlan, amount: 1999 });
-    expect((await hostedCheckout(flow)).status).toBe(409);
+    mockHostedPlan.mockResolvedValue({ ...plan, amount: plan.amount + 1 });
+    expect((await checkout()).status).toBe(409);
+    mockHostedPlan.mockResolvedValue(plan);
+    expect((await hostedCheckout(flow, undefined, interval, { amountMinor: plan.amount - 1, currency: plan.currency })).status).toBe(409);
     expect(mockDb.billingCheckoutOperation.upsert).not.toHaveBeenCalled();
-    mockHostedPlan.mockResolvedValue(hostedPlan);
-    const response = await hostedCheckout(flow, { name: "Ignored", phone: "+919876543210" });
+    const response = await checkout(flow, { name: "Ignored", phone: "+919876543210" });
     expect(response.status).toBe(200);
     const first = (await response.json()).data;
     const url = new URL(first.checkoutUrl);
     expect(url.origin).toBe(hostedPlan.origin);
-    expect(url.pathname).toBe("/checkout/actorconsole-monthly");
-    expect(url.searchParams.get("token")).toMatch(new RegExp(`^${first.checkoutId}\\.\\d{10}\\.1900\\.USD\\.live\\.[a-f0-9]{64}$`));
+    expect(url.pathname).toBe(`/checkout/${plan.slug}`);
+    expect(url.searchParams.get("token")).toMatch(new RegExp(`^${first.checkoutId}\\.\\d{10}\\.${plan.amount}\\.USD\\.live\\.[a-f0-9]{64}$`));
     expect(first.checkoutId).toMatch(/^[a-f0-9]{32}$/);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(url.hash).toBe("");
@@ -170,8 +177,9 @@ describe("Provider-neutral billing routes", () => {
     else expect(decryptPrefill(first)).not.toHaveProperty("openPayment");
     expect(() => decryptPrefill(first, "different-token")).toThrow();
     expect(mockDb.billingAddress.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "user_1" } }));
-    expect((await hostedCheckout(flow === "pay" ? "review" : "pay")).status).toBe(409);
-    expect((await (await hostedCheckout(flow)).json()).data.checkoutId).toBe(first.checkoutId);
+    expect(mockConfiguredProduct).not.toHaveBeenCalled();
+    expect((await checkout(flow === "pay" ? "review" : "pay")).status).toBe(409);
+    expect((await (await checkout()).json()).data.checkoutId).toBe(first.checkoutId);
     expect(mockDb.billingCheckoutOperation.upsert).toHaveBeenCalledTimes(1);
     expect(mockCreateCheckout).not.toHaveBeenCalled();
   });

@@ -531,6 +531,7 @@ export function PaymentGatewayRow({ gateway, webhookUrl }: PaymentGatewayRowProp
                       <Input
                         id={`${gateway.key}-${mode}-plan-${cycle}`}
                         disabled={pending}
+                        readOnly={gateway.key === "codingfrontend"}
                         value={value}
                         spellCheck={false}
                         autoComplete="off"
@@ -555,7 +556,7 @@ export function PaymentGatewayRow({ gateway, webhookUrl }: PaymentGatewayRowProp
                         }
                       >
                         <Check aria-hidden="true" />
-                        Verify and save {label.toLowerCase()} plan
+                        {gateway.key === "codingfrontend" ? "Verify" : "Verify and save"} {label.toLowerCase()} plan
                       </Button>
                       {changed ? (
                         <Button
@@ -579,7 +580,7 @@ export function PaymentGatewayRow({ gateway, webhookUrl }: PaymentGatewayRowProp
             </div>
             <p className="text-muted-foreground mt-4 text-xs leading-relaxed">
               {gateway.key === "codingfrontend"
-                ? "Set prices in CodingFrontend, then verify and save each plan here. Buyers prepay for one month or one year."
+                ? "The ActorConsole catalog in CodingFrontend supplies the plan slugs and prices. Buyers prepay for one month or one year."
                 : "Prices and currency are read from the provider. Edit pricing in your provider dashboard, then verify and save the plan here. Each ID must bill once per month or year."}
             </p>
           </section>

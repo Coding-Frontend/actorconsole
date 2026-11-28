@@ -7,6 +7,7 @@ import {
   legacyGatewayMode,
 } from "../lib/payment-gateway-settings.js";
 import { Hono } from "hono";
+import { gatewayProductKeys, proCheckoutProductKey } from "@actorconsole/shared";
 import { verifiedClientIp } from "../lib/client-ip.js";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -1824,11 +1825,16 @@ export const adminRoutes = new Hono<AppEnv>()
         const profiles = await Promise.all(
           (["test", "live"] as const).map(async (mode) => {
             const profile = await getGatewayContext(context.gateway, mode);
-            const [fields, readiness, billingOptions] = await Promise.all([
+            const [storedFields, readiness] = await Promise.all([
               paymentProfileFields(profile),
               gatewayReadiness(context.gateway, profile),
-              gatewayBillingOptions(context.gateway, profile),
             ]);
+            const billingOptions = await gatewayBillingOptions(context.gateway, profile, readiness.hostedPlans);
+            const fields = storedFields.map((field) => {
+              if (!readiness.hostedPlans || !gatewayProductKeys(context.gateway).includes(field.key)) return field;
+              const plan = readiness.hostedPlans.find((plan) => proCheckoutProductKey(context.gateway, plan.billingIntervalUnit) === field.key);
+              return { ...field, configured: Boolean(plan), value: plan?.slug ?? null };
+            });
             return { mode, fields, readiness, billingOptions };
           }),
         );

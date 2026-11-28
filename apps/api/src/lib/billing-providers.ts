@@ -19,7 +19,7 @@ import {
   validatePaymentSetting,
   type GatewayContext,
 } from "./payment-gateway-settings.js";
-import { codingFrontendSecretKey, fetchCodingFrontendPlan } from "./codingfrontend-checkout.js";
+import { codingFrontendSecretKey, fetchCodingFrontendCatalog, fetchCodingFrontendPlan, type CodingFrontendPlan } from "./codingfrontend-checkout.js";
 import { apiEnv } from "../config/env.js";
 import { isDodoLivePaymentsUnavailable } from "./billing-provider-errors.js";
 
@@ -120,7 +120,7 @@ export async function gatewayReadiness(
   const definition = PAYMENT_GATEWAY_BY_KEY[gateway];
   const keys = [
     ...definition.credentialKeys,
-    ...gatewayProductKeys(gateway),
+    ...(gateway === "codingfrontend" ? [] : gatewayProductKeys(gateway)),
     ...(definition.callbackKey ? [definition.callbackKey] : []),
     ...(gateway === "codingfrontend" ? (["month", "year"] as const).map(codingFrontendSecretKey) : []),
     ...(gateway === "dodo" ? ["dodo_brand_id"] : []),
@@ -136,8 +136,13 @@ export async function gatewayReadiness(
   const checkoutKeys = (["month", "year"] as const).map((interval) =>
     proCheckoutProductKey(gateway, interval),
   );
-  const hasProduct = gateway === "codingfrontend"
-    ? (await gatewayBillingOptions(gateway, context)).length > 0
+  const hostedPlans = gateway === "codingfrontend"
+    ? await codingFrontendPlans(context, configured)
+    : undefined;
+  for (const plan of hostedPlans ?? [])
+    configured.add(proCheckoutProductKey(gateway, plan.billingIntervalUnit));
+  const hasProduct = hostedPlans
+    ? hostedPlans.length > 0
     : checkoutKeys.some((key) => configured.has(key));
   const missingProducts = hasProduct ? [] : checkoutKeys;
   return {
@@ -146,6 +151,7 @@ export async function gatewayReadiness(
     missingCredentials,
     missingProducts,
     ready: missingCredentials.length === 0 && missingProducts.length === 0,
+    hostedPlans,
   };
 }
 
@@ -158,11 +164,35 @@ export async function configuredCheckoutProduct(
   return getPaymentSetting(proCheckoutProductKey(gateway, interval), context);
 }
 
+async function codingFrontendPlans(context: GatewayContext, configured?: Set<string>) {
+  const intervals = ["month", "year"] as const;
+  const enabled = await Promise.all(intervals.map(async (interval) => {
+    const key = codingFrontendSecretKey(interval);
+    if (configured) return configured.has(key);
+    const secret = await getPaymentSetting(key, context);
+    return Boolean(secret && !validatePaymentSetting(key, secret, context.mode));
+  }));
+  if (!enabled.some(Boolean)) return [];
+  try {
+    const catalog = await fetchCodingFrontendCatalog(context);
+    return intervals
+      .flatMap((interval, index) => enabled[index] ? catalog.filter((plan) => plan.billingIntervalUnit === interval) : []);
+  } catch {
+    return [];
+  }
+}
+
 export async function gatewayBillingOptions(
   gateway: PaymentGatewayKey,
   mode?: PaymentMode | GatewayContext,
+  hostedPlans?: CodingFrontendPlan[],
 ): Promise<ProBillingOption[]> {
   const context = await contextFor(gateway, mode);
+  if (gateway === "codingfrontend") {
+    return (hostedPlans ?? await codingFrontendPlans(context)).map(({ billingIntervalUnit, amount, currency }) => ({
+      interval: billingIntervalUnit, amountMinor: amount, currency,
+    }));
+  }
   const options: ProBillingOption[] = [];
   for (const interval of ["month", "year"] as const) {
     const productId = await configuredCheckoutProduct(gateway, interval, context);
@@ -184,12 +214,6 @@ export async function gatewayBillingOptions(
       } catch {
         /* Manually configured IDs can omit a price preview. */
       }
-    }
-    if (gateway === "codingfrontend") {
-      const secret = await getPaymentSetting(codingFrontendSecretKey(interval), context);
-      if (!option.amountMinor || !["USD", "INR"].includes(option.currency ?? "") ||
-          !secret || validatePaymentSetting(codingFrontendSecretKey(interval), secret, context.mode))
-        continue;
     }
     options.push(option);
   }
@@ -492,18 +516,12 @@ export async function importProviderProduct(
   const formatError = validatePaymentSetting(key, productId, context.mode);
   if (formatError) throw new Error(formatError);
   if (gateway === "codingfrontend") {
-    const otherInterval = interval === "month" ? "year" : "month";
-    if (await configuredCheckoutProduct(gateway, otherInterval, context) === productId)
-      throw new Error("Register separate monthly and yearly checkout plans.");
+    const offer = (await codingFrontendPlans(context)).find((plan) => plan.billingIntervalUnit === interval);
+    if (offer?.slug !== productId)
+      throw new Error("Choose the registered plan for this billing period from the ActorConsole catalog.");
     const plan = await fetchCodingFrontendPlan(context, interval, productId);
-    await setPaymentSetting(key, productId, context, {
-      label: `CodingFrontend Pro ${interval} plan slug`,
-      category: "payment",
-      isSecret: false,
-    });
-    await saveProOffer(gateway, {
-      plan: "PRO", name: "ActorConsole Pro", amountMinor: plan.amount, currency: plan.currency, interval,
-    }, productId, context);
+    if (plan.amount !== offer.amount || plan.currency !== offer.currency)
+      throw new Error("The catalog and signed plan are out of sync. Try again.");
     return { productId, amountMinor: plan.amount, currency: plan.currency, interval };
   }
   let amountMinor: number | null;
@@ -658,14 +676,12 @@ export async function testGatewayConnection(
     return `Dodo Payments authenticated (${page.items.length} product returned).`;
   }
   if (gateway === "codingfrontend") {
-    const options = await gatewayBillingOptions(gateway, context);
-    if (!options.length) throw new Error("Verify and save a signed CodingFrontend plan first.");
-    await Promise.all(options.map(async ({ interval, amountMinor, currency }) => {
-      const slug = await configuredCheckoutProduct(gateway, interval, context);
-      if (!slug) throw new Error("The CodingFrontend plan is missing.");
-      const plan = await fetchCodingFrontendPlan(context, interval, slug);
-      if (plan.amount !== amountMinor || plan.currency !== currency)
-        throw new Error("The CodingFrontend price changed. Verify and save the plan again.");
+    const plans = await codingFrontendPlans(context);
+    if (!plans.length) throw new Error("No registered ActorConsole plan is available for this checkout profile.");
+    await Promise.all(plans.map(async ({ slug, billingIntervalUnit, amount, currency }) => {
+      const plan = await fetchCodingFrontendPlan(context, billingIntervalUnit, slug);
+      if (plan.amount !== amount || plan.currency !== currency)
+        throw new Error("The catalog and signed plan are out of sync. Try again.");
     }));
     return "CodingFrontend verified all configured checkout plans.";
   }

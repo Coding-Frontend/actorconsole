@@ -16,7 +16,7 @@ export const paymentGatewayRoutes = new Hono<AppEnv>().get("/", async (c) => {
       if (!isValidPaymentGateway(gateway.key)) return null;
       const readiness = await gatewayReadiness(gateway.key);
       if (!readiness.ready) return null;
-      const billingOptions = await gatewayBillingOptions(gateway.key, readiness.mode);
+      const billingOptions = await gatewayBillingOptions(gateway.key, readiness.mode, readiness.hostedPlans);
       return billingOptions.length ? { ...gateway, mode: readiness.mode, billingOptions } : null;
     }),
   );
