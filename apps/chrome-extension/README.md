@@ -145,6 +145,9 @@ uses those values in JavaScript, the manifest permissions, content-script matche
 and the privacy link. HTTPS is required except for localhost development.
 Rebuild and reload the extension after changing origins. Publish a separate listing
 for your own build and set `NEXT_PUBLIC_CHROME_EXTENSION_URL` on the website.
+The full Chrome Web Store release checklist is in `deployment.instructions.md`
+under **Publish to the Chrome Web Store**. The user-facing setup guide is
+`/docs/chrome-extension` on the website.
 
 Deploy the `ApifyExtensionSession` account-target migration and the API/web changes before
 installing or publishing extension 0.6.6. The sidebar sends an account target with

@@ -45,6 +45,27 @@ Use `.deploy/nginx-web.conf` as a bootstrap template, retain existing TLS certif
 
 For the extension, copy `.env.extension.example` to `apps/chrome-extension/.env.local`, set origins and run `pnpm --filter @actorconsole/chrome-extension build`. JavaScript and manifest permissions follow those settings. Publish your own binary/listing and configure `NEXT_PUBLIC_CHROME_EXTENSION_URL` if needed.
 
+Until `NEXT_PUBLIC_CHROME_EXTENSION_URL` is set, every install button on the website links to the setup guide at `/docs/chrome-extension`, and that guide says the store listing is not available yet.
+
+### Publish to the Chrome Web Store
+
+1. Deploy the API and web changes the extension version depends on first (see the extension README).
+2. Set the production origins in `apps/chrome-extension/.env.local`. For actorconsole.com:
+
+   ```dotenv
+   ACTORCONSOLE_EXTENSION_WEB_ORIGIN=https://actorconsole.com
+   ACTORCONSOLE_EXTENSION_API_ORIGIN=https://api.actorconsole.com
+   ```
+
+3. Raise `version` in both `apps/chrome-extension/static/manifest.json` and `apps/chrome-extension/package.json`. The store rejects an upload whose version is not higher than the published one.
+4. Run `NODE_ENV=production pnpm --filter @actorconsole/chrome-extension package:store`. Check that `dist/manifest.json` lists only the production origins (no `localhost`), then load `dist/` unpacked in Chrome and sign in once against production.
+5. In the Chrome Web Store Developer Dashboard, upload `apps/chrome-extension/dist/actorconsole-chrome-extension.zip`. Fill in the privacy practices from `apps/chrome-extension/WEB_STORE_DISCLOSURE.md` and use `https://actorconsole.com/chrome-extension/privacy` as the privacy policy URL. Explain the `cookies` permission as optional and requested only while connecting a workspace. Unlisted visibility is enough for users who arrive from the website.
+6. After approval, copy the listing URL (`https://chromewebstore.google.com/detail/...`) into the GitHub repository variable `NEXT_PUBLIC_CHROME_EXTENSION_URL` (and `.env.vps` for manual builds), then redeploy the website. The value is built into the page, so a redeploy is required.
+7. In **Admin → Feature flags**, make sure `apify_chrome_extension` is enabled for the users who should connect with the extension. When it is off, the API rejects extension connections and the dashboard hides **Connect with extension**.
+8. Check that the install buttons on `/docs/chrome-extension`, `/features` and the dashboard's Apify connection page open the listing.
+
+For later updates, repeat steps 3–5 with the same listing. The website variable does not change.
+
 ## Optional automation
 
 CI uses synthetic credentials. Container publication is opt-in through `ENABLE_CONTAINER_RELEASES=true` or manual dispatch.

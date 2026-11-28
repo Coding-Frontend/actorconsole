@@ -581,8 +581,9 @@ export default function OnboardingPage() {
                   Connect this workspace to Apify
                 </CardTitle>
                 <CardDescription className="mt-2 max-w-2xl">
-                  Use the Chrome extension to choose an Apify personal account or organization. Add
-                  an API key to sync and run Actors. You can complete either part later.
+                  Add an Apify API key to sync, run, and publish Actors. The Chrome extension is
+                  optional and adds account costs and creator revenue. You can complete either part
+                  later.
                 </CardDescription>
               </div>
               <Badge variant="outline">Optional step</Badge>

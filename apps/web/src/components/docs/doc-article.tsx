@@ -258,7 +258,7 @@ export function DocArticle({ guide }: { guide: DocGuide }) {
           </ol>
         </section>
       ) : null}
-      {guide.reference === "extension" ? <ChromeExtensionLink /> : null}
+      {guide.reference === "extension" ? <ChromeExtensionLink fallback="notice" /> : null}
       {guide.note ? (
         <aside className="border-chalk bg-fog rounded-md border p-4">
           <p>{guide.note}</p>

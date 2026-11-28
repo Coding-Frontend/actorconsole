@@ -50,6 +50,9 @@ describe("documentation routes and discovery", () => {
     expect(searchDocGuides("Authorize browser").map((guide) => guide.id)).toContain(
       "apify-connection",
     );
+    expect(searchDocGuides("Chrome Web Store install").map((guide) => guide.id)).toContain(
+      "chrome-extension",
+    );
     expect(searchDocGuides("   ")).toEqual([]);
     expect(searchDocGuides("an-unrelated-search-term")).toEqual([]);
   });
