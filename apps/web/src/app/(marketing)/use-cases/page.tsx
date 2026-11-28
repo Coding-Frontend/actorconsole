@@ -1,17 +1,19 @@
 import { createPageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Bot, Building2, Code2 } from "lucide-react";
 import { Container, Section } from "@/components/ui/layout";
 import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { PageHero } from "@/components/marketing/page-hero";
+import { CatalogProof } from "@/components/marketing/catalog-proof";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Tools for Apify Developers & Teams",
+  title: "Use Cases for Apify Developers & Teams",
   description:
     "Explore ActorConsole workflows for independent Apify developers, studios, and engineering teams managing an Actor portfolio.",
-  path: "/customers",
+  path: "/use-cases",
   image: "customers",
 });
 
@@ -33,7 +35,7 @@ const useCases = [
   },
 ];
 
-export default function CustomersPage() {
+export default function UseCasesPage() {
   return (
     <main className="marketing-page flex-1">
       <PageHero
@@ -45,6 +47,16 @@ export default function CustomersPage() {
 
       <Section variant="muted" className="pt-12">
         <Container className="max-w-5xl">
+          <CatalogProof className="border-border bg-card mb-8 border" />
+          <Image
+            src="/images/product/actor-research.webp"
+            alt="Actor research in ActorConsole: public Apify Actors ranked by active users, with runs, new users and estimated creator revenue"
+            width={1430}
+            height={780}
+            sizes="(min-width: 1024px) 1024px, 100vw"
+            className="border-border mb-8 h-auto w-full rounded-md border"
+            priority
+          />
           <div className="blueprint-bento md:grid-cols-3">
             {useCases.map(({ icon: Icon, title, body }) => (
               <Panel key={title} radius="none" className="blueprint-cell border-0">

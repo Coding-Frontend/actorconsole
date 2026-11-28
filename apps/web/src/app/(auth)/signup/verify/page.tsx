@@ -50,7 +50,7 @@ export default function VerifyRequestPage() {
               <MailCheck className="text-signal-blue h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Check your email</h1>
+              <h2 className="text-xl font-bold tracking-tight">Check your email</h2>
               <p className="text-muted-foreground mt-2 text-sm">
                 We&apos;ve sent a magic link to your inbox. Click the link to finish creating your
                 account.

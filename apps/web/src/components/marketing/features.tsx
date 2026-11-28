@@ -15,7 +15,8 @@ export function Features() {
         <HomeGridCell className="col-span-7 flex items-end justify-between gap-5 px-6 py-14 sm:px-8 sm:py-16 lg:p-12">
           <p className="text-muted-foreground text-[17px] leading-8">
             Research Store keywords, review listings, publish Actors, and inspect costs
-            and available revenue from your workspace.
+            and available revenue from your workspace. Every feature is included on Free;
+            Pro removes the actor and monthly-user limits.
           </p>
           <span className="data-stamp text-muted-foreground hidden shrink-0 sm:block">
             {String(featureMeta.length).padStart(2, "0")} surfaces

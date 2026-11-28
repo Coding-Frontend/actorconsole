@@ -14,10 +14,12 @@ vi.mock("@/components/cookie-consent", () => ({
   CONSENT_CHANGE_EVENT: "consent-changed",
   getConsent: () => mocks.choice,
 }));
-vi.mock("@/lib/firebase", () => ({
-  getFirebaseAnalytics: mocks.getAnalytics,
-  logFirebasePageView: mocks.pageView,
-  setFirebaseAnalyticsCollectionEnabled: mocks.collection,
+vi.mock("@/lib/firebase-loader", () => ({
+  loadFirebase: async () => ({
+    getFirebaseAnalytics: mocks.getAnalytics,
+    logFirebasePageView: mocks.pageView,
+    setFirebaseAnalyticsCollectionEnabled: mocks.collection,
+  }),
 }));
 import { FirebaseAnalytics } from "./firebase-analytics";
 
@@ -50,7 +52,8 @@ describe("page views", () => {
     expect(mocks.pageView).toHaveBeenLastCalledWith("/dashboard");
     mocks.choice = "essential";
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: "actorconsole.cookie-consent" })));
-    expect(mocks.collection).toHaveBeenLastCalledWith(false);
+    // Firebase loads lazily, so the collection change lands after the dynamic import.
+    await waitFor(() => expect(mocks.collection).toHaveBeenLastCalledWith(false));
     mocks.pathname = "/contact";
     view.rerender(
       <StrictMode>

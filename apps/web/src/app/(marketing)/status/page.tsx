@@ -22,6 +22,14 @@ const statusColors: Record<string, string> = {
   investigating: "bg-destructive/10 text-destructive",
 };
 
+/** Only an explicit "operational" is green; anything unknown is treated as a problem. */
+function serviceTone(status: string) {
+  if (status === "operational") return { text: "text-signal-green", dot: "bg-signal-green" };
+  if (status === "degraded" || status === "maintenance")
+    return { text: "text-signal-orange", dot: "bg-signal-orange" };
+  return { text: "text-destructive", dot: "bg-destructive" };
+}
+
 interface StatusIncident {
   id: string;
   title: string;
@@ -81,7 +89,9 @@ export default async function StatusPage() {
                 ? "Live service data is unavailable for this request."
                 : status.status === "operational"
                   ? "No active incidents are affecting the reported services."
-                  : `${status.activeIncidents} active incident(s) currently reported.`}
+                  : status.status === "outage"
+                    ? "One or more services are not responding."
+                    : `${status.activeIncidents} active incident(s) currently reported.`}
             </p>
           </div>
         }
@@ -107,7 +117,7 @@ export default async function StatusPage() {
             <IncidentList title="Past incidents" incidents={resolvedIncidents} />
           )}
 
-          {status && activeIncidents.length === 0 && resolvedIncidents.length === 0 && (
+          {status?.status === "operational" && activeIncidents.length === 0 && resolvedIncidents.length === 0 && (
             <div className="py-16 text-center">
               <CheckCircle2 className="text-signal-green/70 mx-auto h-12 w-12" />
               <p className="mt-4 text-lg font-medium">No incidents reported</p>
@@ -131,8 +141,13 @@ export default async function StatusPage() {
                     className="blueprint-cell bg-muted/30 flex items-center justify-between border-0 px-4 py-3"
                   >
                     <span className="text-foreground text-sm font-medium">{service.name}</span>
-                    <span className="text-signal-green flex items-center gap-2 text-xs font-medium capitalize">
-                      <span className="bg-signal-green h-2 w-2 rounded-full" />
+                    <span
+                      className={`${serviceTone(service.status).text} flex items-center gap-2 text-xs font-medium capitalize`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`${serviceTone(service.status).dot} h-2 w-2 rounded-full`}
+                      />
                       {service.status}
                     </span>
                   </div>

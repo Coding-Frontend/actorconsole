@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const SITE_NAME = "ActorConsole";
+export const SUPPORT_EMAIL = "support@actorconsole.com";
 export const SITE_TITLE = "DevOps Platform for Apify Actor Builders";
 export const SITE_DESCRIPTION =
   "Research Apify Store demand, improve Actor listings, schedule publishing, and track usage costs and available creator revenue in one workspace.";
@@ -120,6 +121,14 @@ export const siteStructuredData = {
       url: SITE_URL,
       logo: absoluteUrl("/web-app-manifest-512x512.png"),
       description: SITE_DESCRIPTION,
+      email: SUPPORT_EMAIL,
+      contactPoint: {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: SUPPORT_EMAIL,
+        url: absoluteUrl("/contact"),
+        availableLanguage: "en",
+      },
     },
     {
       "@type": "WebSite",
@@ -162,6 +171,101 @@ export function breadcrumbStructuredData(items: Array<{ name: string; path: stri
       item: absoluteUrl(path),
     })),
   };
+}
+
+/** Public Apify Actor page: a third-party SoftwareApplication with a visible rating. */
+export function actorStructuredData(actor: {
+  username: string;
+  ownerName: string | null;
+  name: string;
+  title: string;
+  description: string | null;
+  pictureUrl: string | null;
+  apifyUrl: string;
+  rating: number | null;
+  reviewCount: number;
+  modifiedAt: Date | null;
+  categories: string[];
+}) {
+  const builderPath = `/builders/${encodeURIComponent(actor.username)}`;
+  const path = `${builderPath}/actors/${encodeURIComponent(actor.name)}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${absoluteUrl(path)}#actor`,
+        name: actor.title,
+        url: absoluteUrl(path),
+        sameAs: actor.apifyUrl,
+        ...(actor.description ? { description: actor.description } : {}),
+        ...(actor.pictureUrl ? { image: actor.pictureUrl } : {}),
+        applicationCategory: "DeveloperApplication",
+        ...(actor.categories.length ? { applicationSubCategory: actor.categories.join(", ") } : {}),
+        operatingSystem: "Web",
+        ...(actor.modifiedAt ? { dateModified: actor.modifiedAt.toISOString() } : {}),
+        author: {
+          "@type": "Person",
+          name: actor.ownerName ?? actor.username,
+          url: absoluteUrl(builderPath),
+        },
+        ...(actor.rating !== null && actor.reviewCount > 0
+          ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: Number(actor.rating.toFixed(2)),
+                reviewCount: actor.reviewCount,
+                bestRating: 5,
+                worstRating: 1,
+              },
+            }
+          : {}),
+      },
+      breadcrumbItems([
+        { name: "Leaderboard", path: "/builders" },
+        { name: actor.ownerName ?? `@${actor.username}`, path: builderPath },
+        { name: actor.title, path },
+      ]),
+    ],
+  };
+}
+
+/** Public builder profile page. */
+export function builderStructuredData(builder: {
+  username: string;
+  name: string | null;
+  bio: string | null;
+  pictureUrl: string | null;
+  apifyUrl: string;
+}) {
+  const path = `/builders/${encodeURIComponent(builder.username)}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        "@id": `${absoluteUrl(path)}#profile`,
+        url: absoluteUrl(path),
+        mainEntity: {
+          "@type": "Person",
+          name: builder.name ?? builder.username,
+          alternateName: `@${builder.username}`,
+          ...(builder.bio ? { description: builder.bio } : {}),
+          ...(builder.pictureUrl ? { image: builder.pictureUrl } : {}),
+          sameAs: builder.apifyUrl,
+        },
+      },
+      breadcrumbItems([
+        { name: "Leaderboard", path: "/builders" },
+        { name: builder.name ?? `@${builder.username}`, path },
+      ]),
+    ],
+  };
+}
+
+function breadcrumbItems(items: Array<{ name: string; path: string }>) {
+  const { "@context": _context, ...list } = breadcrumbStructuredData(items);
+  return list;
 }
 
 /** Escape CMS text before inserting JSON-LD into an HTML script element. */

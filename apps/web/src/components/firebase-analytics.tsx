@@ -4,11 +4,13 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { CONSENT_CHANGE_EVENT, getConsent } from "@/components/cookie-consent";
 import { revokeBrowserPaymentAnalytics } from "@/lib/payment-analytics";
-import {
-  getFirebaseAnalytics,
-  logFirebasePageView,
-  setFirebaseAnalyticsCollectionEnabled,
-} from "@/lib/firebase";
+import { loadFirebase } from "@/lib/firebase-loader";
+
+/**
+ * Firebase (including firebase/auth) is loaded only after analytics consent, so
+ * visitors who never opt in do not download it on every page.
+ */
+let firebaseRequested = false;
 
 /** Collect one page view per navigation, including the page on which consent is granted. */
 export function FirebaseAnalytics() {
@@ -21,6 +23,8 @@ export function FirebaseAnalytics() {
 
     async function recordPage() {
       if (getConsent() !== "all") return;
+      firebaseRequested = true;
+      const { getFirebaseAnalytics, logFirebasePageView } = await loadFirebase();
       const analytics = await getFirebaseAnalytics();
       if (
         !active ||
@@ -39,7 +43,13 @@ export function FirebaseAnalytics() {
         lastPage.current = null;
         void revokeBrowserPaymentAnalytics();
       }
-      void setFirebaseAnalyticsCollectionEnabled(enabled);
+      // Without an earlier opt-in Firebase never loaded, so there is nothing to disable.
+      if (enabled || firebaseRequested) {
+        firebaseRequested = true;
+        void loadFirebase().then(({ setFirebaseAnalyticsCollectionEnabled }) =>
+          setFirebaseAnalyticsCollectionEnabled(enabled),
+        );
+      }
       if (enabled) void recordPage();
     }
 

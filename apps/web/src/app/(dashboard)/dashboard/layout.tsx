@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export const metadata = {
-  title: { default: "Dashboard · ActorConsole", template: "%s · ActorConsole" },
+  title: { default: "Dashboard", template: "%s · ActorConsole" },
   robots: { index: false, follow: false },
 };
 

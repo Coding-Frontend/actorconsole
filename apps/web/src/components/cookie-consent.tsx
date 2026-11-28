@@ -92,8 +92,8 @@ export function CookieConsent() {
             <div className="min-w-0 flex-1">
               <p className="text-foreground text-sm font-semibold">We use cookies</p>
               <p className="text-muted-foreground mt-1 text-xs leading-relaxed sm:text-sm">
-                Essential cookies keep you signed in. Optional product analytics are only enabled
-                after you choose them; we do not use advertising or retargeting trackers.{" "}
+                Essential cookies keep you signed in. Analytics runs only if you allow it. No ad
+                trackers.{" "}
                 <button
                   type="button"
                   className="hover:text-foreground underline underline-offset-2"

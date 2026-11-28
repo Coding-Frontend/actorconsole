@@ -1,4 +1,4 @@
-import { createPageMetadata } from "@/lib/seo";
+import { SUPPORT_EMAIL, createPageMetadata } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, Section } from "@/components/ui/layout";
@@ -43,13 +43,16 @@ export default function ContactPage() {
                   <div className="bg-signal-orange/10 text-signal-orange flex h-10 w-10 items-center justify-center rounded-full">
                     <Mail className="h-5 w-5" />
                   </div>
-                  <h3 className="text-carbon mt-4 text-sm font-semibold">Contact form</h3>
+                  <h3 className="text-carbon mt-4 text-sm font-semibold">Email or form</h3>
                   <p className="text-graphite mt-1 text-xs leading-relaxed">
-                    Messages are delivered through the configured support mailbox.
+                    Write to us directly, or use the form on this page.
                   </p>
-                  <p className="text-signal-orange mt-3 text-xs font-semibold">
-                    Complete the form on this page
-                  </p>
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="text-signal-orange mt-3 inline-block break-all text-xs font-semibold hover:underline"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
                 </Panel>
 
                 <Panel variant="default" radius="none" className="blueprint-cell border-0 p-6">

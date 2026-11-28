@@ -9,7 +9,9 @@ import { limitQuery } from "../lib/query.js";
  */
 export const statusRoutes = new Hono<AppEnv>()
   .get("/", async (c) => {
-    const [activeIncidents, recentResolved] = await Promise.all([
+    // A failed database read is itself an outage: report it instead of a 500
+    // so the status page can show which service is affected.
+    const incidentQueries = Promise.all([
       db.incident.findMany({
         where: { status: { not: "resolved" } },
         orderBy: { createdAt: "desc" },
@@ -21,12 +23,17 @@ export const statusRoutes = new Hono<AppEnv>()
         take: 20,
       }),
     ]);
+    const databaseHealthy = await incidentQueries.then(
+      () => true,
+      () => false,
+    );
+    const [activeIncidents, recentResolved] = databaseHealthy ? await incidentQueries : [[], []];
 
     return c.json(
       {
         ok: true,
         data: {
-          status: activeIncidents.length === 0 ? "operational" : "degraded",
+          status: !databaseHealthy ? "outage" : activeIncidents.length === 0 ? "operational" : "degraded",
           activeIncidents: activeIncidents.length,
           incidents: {
             active: activeIncidents,
@@ -34,7 +41,7 @@ export const statusRoutes = new Hono<AppEnv>()
           },
           services: [
             { name: "API", status: "operational" },
-            { name: "Database", status: "operational" },
+            { name: "Database", status: databaseHealthy ? "operational" : "outage" },
           ],
         },
       },

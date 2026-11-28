@@ -7,12 +7,18 @@ import { McpHighlight } from "@/components/marketing/mcp-highlight";
 import { PricingCards } from "@/components/marketing/pricing-cards";
 import { CtaSection } from "@/components/marketing/cta-section";
 import { NewsletterCta } from "@/components/marketing/newsletter-cta";
+import { Suspense } from "react";
 import { HomeGridDivider } from "@/components/marketing/home-grid";
+import { HomeCatalogProof } from "@/components/marketing/catalog-proof";
 
-export function HomeContent({ isAuthenticated = false }: { isAuthenticated?: boolean }) {
+export function HomeContent({ isAuthenticated }: { isAuthenticated?: boolean }) {
   return (
     <main className="flex-1">
       <Hero />
+      {/* Streams in after the hero so live counts never delay first paint. */}
+      <Suspense fallback={null}>
+        <HomeCatalogProof />
+      </Suspense>
       <HomeGridDivider number="01" title="See it in action" />
       <ProductDemo />
       <HomeGridDivider number="02" title="Tools & integrations" />

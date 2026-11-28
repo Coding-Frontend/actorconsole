@@ -14,7 +14,7 @@ type PricingCardsProps = {
 export async function PricingCards({
   sectionVariant = "default",
   homeGrid = false,
-  isAuthenticated = false,
+  isAuthenticated,
   showIntro = true,
 }: PricingCardsProps) {
   const [features, offers] = await Promise.all([getPlanMarketingFeatures(), getPublicProOffers()]);

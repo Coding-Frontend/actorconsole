@@ -67,6 +67,17 @@ describe("Status routes", () => {
       expect(body.data.activeIncidents).toBe(1);
     });
 
+    it("reports a database outage instead of failing when incidents cannot be read", async () => {
+      mockFindManyIncidents.mockRejectedValueOnce(new Error("connection refused"));
+      mockFindManyIncidents.mockResolvedValueOnce([]);
+
+      const res = await buildApp().request("/status");
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.data.status).toBe("outage");
+      expect(body.data.services).toContainEqual({ name: "Database", status: "outage" });
+    });
+
     it("returns services array", async () => {
       mockFindManyIncidents.mockResolvedValueOnce([]);
       mockFindManyIncidents.mockResolvedValueOnce([]);

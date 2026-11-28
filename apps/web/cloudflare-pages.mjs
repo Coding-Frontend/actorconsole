@@ -1,6 +1,7 @@
 import next from "./.open-next/worker.js";
 // Load the Next server at startup so each isolate's first request can focus on rendering.
 import "./.open-next/server-functions/default/handler.mjs";
+import { SECURITY_HEADERS } from "./security-headers.mjs";
 
 const ASSET_PATHS = new Set(JSON.parse(process.env.ACTORCONSOLE_PAGES_ASSETS ?? "[]"));
 const PRERENDERED = new Set(JSON.parse(process.env.ACTORCONSOLE_PAGES_PRERENDERED ?? "[]"));
@@ -11,12 +12,6 @@ const ANONYMOUS_CACHE_PATHS = new Set(["/", "/builders", "/faq", "/pricing", "/r
 const CATALOG_DOCUMENT_PATH = /^\/builders\/(?!compare(?:\/|$))[\w.-]+(?:\/actors\/[\w.-]+)?$/;
 const DOCUMENT_VARY =
   "Accept, RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Next-Url";
-const SECURITY_HEADERS = {
-  "permissions-policy": "camera=(), microphone=(), geolocation=()",
-  "referrer-policy": "strict-origin-when-cross-origin",
-  "x-content-type-options": "nosniff",
-  "x-frame-options": "DENY",
-};
 
 const PRIVATE_PAGES = [
   "/admin",

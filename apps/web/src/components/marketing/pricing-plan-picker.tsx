@@ -15,16 +15,20 @@ import {
 } from "@/components/billing/pro-offer-summary";
 import { type ProOffer } from "@/lib/pro-billing-offers";
 import { trackEvent } from "@/lib/analytics-events";
+import { useSession } from "@/lib/session-client";
 
 export function PricingPlanPicker({
   offers,
   features,
-  isAuthenticated,
+  isAuthenticated: isAuthenticatedProp,
 }: {
   offers: ProOffer[];
   features: { FREE: readonly string[]; PRO: readonly string[] };
-  isAuthenticated: boolean;
+  /** Omit on cached pages; the browser session decides instead. */
+  isAuthenticated?: boolean;
 }) {
+  const { status } = useSession();
+  const isAuthenticated = isAuthenticatedProp ?? status === "authenticated";
   const [interval, setInterval] = useState<"month" | "year">("month");
   const selected =
     offers.find(({ option }) => option.interval === interval) ?? offers[0];
@@ -150,11 +154,19 @@ export function PricingPlanPicker({
         </article>
       </div>
       <p className="text-muted-foreground mx-auto mt-5 max-w-2xl text-center text-xs leading-5">
-        Prices are per workspace. Pro subscriptions renew automatically. Final
-        price and applicable taxes are confirmed at checkout.
+        {renewalNote(selected)}
       </p>
     </div>
   );
+}
+
+/** Prepaid gateways never renew, so the note must follow the selected offer. */
+export function renewalNote(offer?: ProOffer) {
+  const renewal =
+    offer?.gateway.key === "codingfrontend"
+      ? "Pro is prepaid and does not renew automatically."
+      : "Pro subscriptions renew automatically.";
+  return `Prices are per workspace. ${renewal} Final price and applicable taxes are confirmed at checkout.`;
 }
 
 function FeatureDisclosure({

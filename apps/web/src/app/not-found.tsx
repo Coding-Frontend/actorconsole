@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ActorMark } from "@/components/brand/actor-mark";
@@ -10,6 +11,11 @@ const popularPages = [
   { href: "/status", label: "System status", icon: BarChart3 },
   { href: "/contact", label: "Contact support", icon: Mail },
 ];
+
+export const metadata: Metadata = {
+  title: { absolute: "Page not found · ActorConsole" },
+  robots: { index: false, follow: true },
+};
 
 export default function NotFound() {
   return (

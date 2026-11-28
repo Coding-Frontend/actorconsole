@@ -21,7 +21,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await getArticle((await params).slug);
-  if (!data) return { title: "Update not found — ActorConsole", robots: { index: false } };
+  if (!data) return { title: "Update not found", robots: { index: false } };
   const { entry } = data;
   return createPageMetadata({
     title: entry.title,

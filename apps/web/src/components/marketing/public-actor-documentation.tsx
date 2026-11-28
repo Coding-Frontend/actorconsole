@@ -29,6 +29,8 @@ type Review = {
   developerReplyAt: string | null;
 };
 
+export type PublicActorDocumentationData = Documentation;
+
 type Documentation = {
   readme: string | null;
   inputSchema: unknown;
@@ -52,6 +54,7 @@ export function PublicActorDocumentation({
   lastSeenAt,
   apifyUrl,
   initialTab = "readme",
+  initialDocumentation = null,
 }: {
   username: string;
   actorName: string;
@@ -63,11 +66,14 @@ export function PublicActorDocumentation({
   lastSeenAt: string | null;
   apifyUrl: string;
   initialTab?: "readme" | "input" | "output" | "changelog" | "reviews";
+  /** Server-rendered documentation; when present the browser does not refetch it. */
+  initialDocumentation?: Documentation | null;
 }) {
   const [state, setState] = useState<{ data: Documentation | null; error: string | null }>({
-    data: null,
+    data: initialDocumentation,
     error: null,
   });
+  const hasInitialDocumentation = initialDocumentation !== null;
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [reviews, setReviews] = useState<{
     data: Review[] | null;
@@ -75,6 +81,7 @@ export function PublicActorDocumentation({
   }>({ data: null, error: null });
 
   useEffect(() => {
+    if (hasInitialDocumentation) return;
     const controller = new AbortController();
     let disposed = false;
     const timeout = window.setTimeout(() => controller.abort(), 12_000);
@@ -108,7 +115,7 @@ export function PublicActorDocumentation({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [actorName, username]);
+  }, [actorName, hasInitialDocumentation, username]);
 
   useEffect(() => {
     if (activeTab !== "reviews" || reviews.data || reviews.error) return;
