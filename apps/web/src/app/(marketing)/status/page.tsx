@@ -67,9 +67,16 @@ export default async function StatusPage() {
     <main className="marketing-page flex-1">
       <PageHero
         tone="ink"
+        compact
         kicker="System status"
-        title={<>A clear view of the operating surface.</>}
-        description="Live service checks with published incident history."
+        title={
+          !status
+            ? "Status unavailable."
+            : status.status === "operational"
+              ? "All systems operational."
+              : "Some services need attention."
+        }
+        description="Live checks of ActorConsole services, run when this page loads, plus any incidents we publish."
         aside={
           <div className="border border-white/15 bg-white/[0.045] p-5 sm:p-6">
             {status?.status === "operational" ? (

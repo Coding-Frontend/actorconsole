@@ -32,10 +32,37 @@ export function EarningsBand({
   compact?: boolean;
   emphasizeCentral?: boolean;
 }) {
+  if (compact) {
+    // In lists, lead with the central scenario and keep the range as one quiet
+    // line, so a row carries one figure to scan instead of three.
+    const low = value?.lowUsd;
+    const high = value?.highUsd;
+    return (
+      <dl aria-label="Estimated monthly creator revenue" className="min-w-0 text-xs">
+        <div>
+          <dt className="sr-only">Central estimate</dt>
+          <dd
+            title={value?.centralUsd == null ? "Unavailable" : preciseMoney.format(value.centralUsd)}
+            className={`text-sm font-semibold tabular-nums ${emphasizeCentral ? "text-signal-blue" : ""}`}
+          >
+            {value?.centralUsd == null ? "—" : earningsMoney(value.centralUsd, true)}
+          </dd>
+        </div>
+        {low != null && high != null ? (
+          <div className="text-muted-foreground mt-0.5 tabular-nums">
+            <dt className="inline">Range </dt>
+            <dd className="inline">
+              {earningsMoney(low, true)}–{earningsMoney(high, true)}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+    );
+  }
   return (
     <dl
       aria-label="Estimated monthly creator revenue"
-      className={`grid grid-cols-3 gap-x-2 gap-y-2 sm:gap-x-4 ${compact ? "text-[10px] sm:text-xs" : "text-sm"}`}
+      className="grid grid-cols-3 gap-x-2 gap-y-2 text-sm sm:gap-x-4"
     >
       {(
         [
@@ -52,20 +79,10 @@ export function EarningsBand({
                 ? "Unavailable"
                 : preciseMoney.format(amount)
             }
-            className={`mt-1 break-words font-semibold tabular-nums ${emphasizeCentral && label === "Central" ? "text-signal-blue" : ""} ${compact ? "" : "text-lg sm:text-xl"}`}
+            className={`mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl ${emphasizeCentral && label === "Central" ? "text-signal-blue" : ""}`}
           >
-            {compact ? (
-              amount == null ? (
-                "—"
-              ) : (
-                earningsMoney(amount, true)
-              )
-            ) : (
-              <>
-                <span className="sm:hidden">{earningsMoney(amount, true)}</span>
-                <span className="hidden sm:inline">{earningsMoney(amount)}</span>
-              </>
-            )}
+            <span className="sm:hidden">{earningsMoney(amount, true)}</span>
+            <span className="hidden sm:inline">{earningsMoney(amount)}</span>
           </dd>
         </div>
       ))}
@@ -74,7 +91,7 @@ export function EarningsBand({
 }
 export function EarningsMethod() {
   return (
-    <details className="mt-4 text-sm">
+    <details id="earnings-method" className="mt-4 scroll-mt-28 text-sm">
       <summary className="cursor-pointer font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
         Calculation & assumptions
       </summary>
