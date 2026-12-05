@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,14 @@ import { DocArticle } from "./doc-article";
 import { JsonLd } from "@/components/seo/json-ld";
 import { absoluteUrl, breadcrumbStructuredData } from "@/lib/seo";
 
-export function DocGuideContent({ guide: activeDocItem }: { guide: DocGuide }) {
+export function DocGuideContent({
+  guide: activeDocItem,
+  children,
+}: {
+  guide: DocGuide;
+  /** Extra content after the article, such as the guide index on /docs. */
+  children?: ReactNode;
+}) {
   const activeIndex = docItems.findIndex((item) => item.id === activeDocItem.id);
   const activeGroup =
     docGroups.find((group) => group.items.some((item) => item.id === activeDocItem.id))?.label ??
@@ -64,6 +72,7 @@ export function DocGuideContent({ guide: activeDocItem }: { guide: DocGuide }) {
         <div className="docs-reading">
           <div className="docs-content">
             <DocArticle key={activeDocItem.id} guide={activeDocItem} />
+            {children}
           </div>
 
           <nav

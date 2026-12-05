@@ -66,7 +66,13 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/customers",
-        destination: "/use-cases",
+        destination: "/features#who-its-for",
+        permanent: true,
+      },
+      {
+        // The use-cases page was folded into Features.
+        source: "/use-cases",
+        destination: "/features#who-its-for",
         permanent: true,
       },
       {

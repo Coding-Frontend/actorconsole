@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { supportedAiTools } from "@/components/marketing/ai-tools";
+import { findDocGuide } from "@/lib/documentation";
 import { AgentMarquee } from "./agent-marquee";
 import { HomeFaq } from "./home-faq";
 
@@ -17,6 +18,15 @@ describe("agent marquee", () => {
       expect(link.getAttribute("tabindex")).toBe("-1");
     }
     expect(screen.getAllByRole("link")).toHaveLength(supportedAiTools.length);
+  });
+
+  it("sends every tool to a section that exists in the MCP configuration guide", () => {
+    const sections = new Set(findDocGuide("mcp-config")?.sections?.map((section) => section.id));
+    for (const tool of supportedAiTools) {
+      const [path, anchor] = tool.setupHref.split("#");
+      expect(path, tool.name).toBe("/docs/mcp-config");
+      expect(sections.has(anchor), tool.name).toBe(true);
+    }
   });
 });
 

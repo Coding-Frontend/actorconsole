@@ -5,7 +5,6 @@ import { POLICY_META } from "@actorconsole/shared";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { HomeGridCell, HomeGridRow } from "@/components/marketing/home-grid";
-import { CHROME_EXTENSION_SETUP_PATH } from "@/lib/chrome-extension";
 import { SUPPORT_EMAIL } from "@/lib/seo";
 
 const groups: Array<{ title: string; links: Array<{ href: string; label: string }> }> = [
@@ -14,18 +13,19 @@ const groups: Array<{ title: string; links: Array<{ href: string; label: string 
     links: [
       { href: "/features", label: "Features" },
       { href: "/pricing", label: "Pricing" },
-      { href: "/builders", label: "Leaderboard" },
-      { href: "/research", label: "Actor research" },
       { href: "/docs", label: "Docs" },
-      { href: CHROME_EXTENSION_SETUP_PATH, label: "Chrome extension" },
+      { href: "/chrome-extension", label: "Chrome extension" },
       { href: "/changelog", label: "Changelog" },
       { href: "/faq", label: "FAQ" },
       { href: "/status", label: "Status" },
     ],
   },
   {
-    title: "Tools",
+    title: "Free tools",
     links: [
+      { href: "/research", label: "Actor research" },
+      { href: "/builders", label: "Leaderboard" },
+      { href: "/actors/compare", label: "Compare Actors" },
       { href: "/tools/pricing", label: "Pricing calculator" },
       { href: "/tools/seo", label: "SEO audit" },
     ],
@@ -34,7 +34,6 @@ const groups: Array<{ title: string; links: Array<{ href: string; label: string 
     title: "Company",
     links: [
       { href: "/about", label: "About" },
-      { href: "/use-cases", label: "Use cases" },
       { href: "/blog", label: "Blog" },
       { href: "/contact", label: "Contact" },
     ],
@@ -70,9 +69,9 @@ export function MarketingFooter({ homeGrid = false }: { homeGrid?: boolean }) {
                 key={group.title}
                 className="col-span-3 px-4 py-6 sm:px-8 sm:py-9 lg:p-10"
               >
-                <nav aria-labelledby={`home-footer-${group.title.toLowerCase()}`}>
+                <nav aria-labelledby={`home-footer-${group.title.toLowerCase().replace(/\s+/g, "-")}`}>
                   <h2
-                    id={`home-footer-${group.title.toLowerCase()}`}
+                    id={`home-footer-${group.title.toLowerCase().replace(/\s+/g, "-")}`}
                     className="home-grid-index text-foreground/70"
                   >
                     {group.title}
@@ -143,8 +142,8 @@ export function MarketingFooter({ homeGrid = false }: { homeGrid?: boolean }) {
           </div>
 
           {groups.map((group) => (
-            <nav key={group.title} aria-labelledby={`footer-${group.title.toLowerCase()}`}>
-              <h2 id={`footer-${group.title.toLowerCase()}`} className="type-kicker text-white/55">
+            <nav key={group.title} aria-labelledby={`footer-${group.title.toLowerCase().replace(/\s+/g, "-")}`}>
+              <h2 id={`footer-${group.title.toLowerCase().replace(/\s+/g, "-")}`} className="type-kicker text-white/55">
                 {group.title}
               </h2>
               <ul className="mt-5 space-y-1">
