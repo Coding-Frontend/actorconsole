@@ -50,4 +50,11 @@ describe("ApifyMarkdown", () => {
       "_blank",
     );
   });
+
+  it("nests README headings under the section that holds them", () => {
+    render(<ApifyMarkdown markdown={"# Title\n\n## Input\n\n### Fields"} topLevel="h3" />);
+    expect(screen.getByRole("heading", { name: "Title" }).tagName).toBe("H3");
+    expect(screen.getByRole("heading", { name: "Input" }).tagName).toBe("H3");
+    expect(screen.getByRole("heading", { name: "Fields" }).tagName).toBe("H4");
+  });
 });

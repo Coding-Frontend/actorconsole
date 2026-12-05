@@ -135,7 +135,13 @@ export function BlogIndexClient({ posts }: { posts: MarketingBlogPost[] }) {
                   }
                 >
                   {post.coverImage ? (
-                    <Image src={post.coverImage} alt="" fill className="object-cover" />
+                    <Image
+                      src={post.coverImage}
+                      alt=""
+                      fill
+                      sizes={view === "grid" ? "(max-width: 768px) 100vw, 33vw" : "224px"}
+                      className="object-cover"
+                    />
                   ) : (
                     <div
                       className={`bg-gradient-to-br ${visualStyles[index % visualStyles.length]} flex h-full items-end justify-between p-5`}

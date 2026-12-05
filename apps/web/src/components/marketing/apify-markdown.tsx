@@ -6,20 +6,35 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 
-export function ApifyMarkdown({ markdown }: { markdown: string }) {
+type HeadingTag = "h2" | "h3" | "h4" | "h5" | "h6";
+
+/**
+ * `topLevel` is the tag README titles (# and ##) render as. Use "h3" when the
+ * markdown sits under a section that already has its own <h2>.
+ */
+export function ApifyMarkdown({
+  markdown,
+  topLevel = "h2",
+}: {
+  markdown: string;
+  topLevel?: "h2" | "h3";
+}) {
+  const levels: HeadingTag[] =
+    topLevel === "h3" ? ["h3", "h3", "h4", "h5", "h6", "h6"] : ["h2", "h2", "h3", "h4", "h5", "h6"];
   return (
     <article className="actor-readme text-foreground max-w-none break-words text-[15px] leading-7">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw, rehypeSanitize]}
         components={{
-          // The Actor page owns the only <h1>; README titles render as <h2> with h1 sizing.
-          h1: heading("h2", "mt-0 text-3xl sm:text-4xl"),
-          h2: heading("h2", "mt-10 border-b border-border pb-3 text-2xl sm:text-3xl"),
-          h3: heading("h3", "mt-8 text-xl sm:text-2xl"),
-          h4: heading("h4", "mt-7 text-lg sm:text-xl"),
-          h5: heading("h5", "mt-6 text-base"),
-          h6: heading("h6", "mt-6 text-sm"),
+          // The page owns the only <h1>; README titles keep their sizes but
+          // render one level below the section that holds them.
+          h1: heading(levels[0], "mt-0 text-3xl sm:text-4xl"),
+          h2: heading(levels[1], "mt-10 border-b border-border pb-3 text-2xl sm:text-3xl"),
+          h3: heading(levels[2], "mt-8 text-xl sm:text-2xl"),
+          h4: heading(levels[3], "mt-7 text-lg sm:text-xl"),
+          h5: heading(levels[4], "mt-6 text-base"),
+          h6: heading(levels[5], "mt-6 text-sm"),
           p: ({ children }) => <p className="text-muted-foreground my-4 leading-7">{children}</p>,
           a: ({ href, children }) => {
             const external = Boolean(href && /^https?:\/\//i.test(href));
@@ -132,7 +147,7 @@ export function ApifyMarkdown({ markdown }: { markdown: string }) {
 }
 
 function heading(
-  Tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6",
+  Tag: HeadingTag,
   size: string,
 ) {
   return function MarkdownHeading({

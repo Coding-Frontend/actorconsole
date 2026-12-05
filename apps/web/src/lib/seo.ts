@@ -49,6 +49,21 @@ type PageMetadata = {
   noIndex?: boolean;
 };
 
+/**
+ * CMS images on this site are often saved as full https://actorconsole.com/…
+ * URLs. next/image only optimises those as local paths (the site's own host is
+ * not a remote pattern), so turn same-site URLs into paths and leave others.
+ */
+export function siteImageSrc(src: string): string {
+  try {
+    const url = new URL(src, `${SITE_URL}/`);
+    if (url.origin === SITE_URL) return `${url.pathname}${url.search}`;
+  } catch {
+    // Leave malformed values for the caller's own fallback.
+  }
+  return src;
+}
+
 export function socialImageUrl(image: SocialImage = "home", coverImage?: string | null): string {
   const fallback = absoluteUrl(`/images/og/${image}.png`);
   if (coverImage) {

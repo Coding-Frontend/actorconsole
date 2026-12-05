@@ -214,7 +214,7 @@ export default async function BlogPostPage({
 
       <Section variant="muted">
         <Container className="max-w-3xl">
-          <article className="blueprint-frame prose prose-gray dark:prose-invert max-w-none bg-card p-6 sm:p-8 lg:p-10">
+          <article className="blueprint-frame prose max-w-none bg-card p-6 sm:p-8 lg:p-10">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               // The page hero owns the only <h1>; a "#" heading in CMS content becomes an <h2>.

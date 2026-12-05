@@ -27,7 +27,7 @@ export default function ChromeExtensionPrivacyPage() {
           <div className="mb-6">
             <ChromeExtensionLink />
           </div>
-          <article className="prose prose-slate dark:prose-invert border-border bg-card max-w-none border p-6 sm:p-9">
+          <article className="prose border-border bg-card max-w-none border p-6 sm:p-9">
             <h2>What the extension does</h2>
             <p>
               The extension connects an authenticated Apify Console session to an ActorConsole

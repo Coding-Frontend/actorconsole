@@ -1,4 +1,4 @@
-import { createPageMetadata } from "@/lib/seo";
+import { createPageMetadata, siteImageSrc } from "@/lib/seo";
 import { SERVER_API_BASE_URL } from "@/lib/api-base";
 import type { Metadata } from "next";
 import { Container, Section } from "@/components/ui/layout";
@@ -48,7 +48,7 @@ function normalizePost(post: ApiBlogPost): MarketingBlogPost {
     title: post.title,
     excerpt: post.excerpt ?? "A practical note from the ActorConsole team.",
     content: post.content ?? undefined,
-    coverImage: post.coverImage ?? null,
+    coverImage: post.coverImage ? siteImageSrc(post.coverImage) : null,
     publishedAt: post.publishedAt,
     tags: Array.isArray(post.tags) ? post.tags : [],
     readingMinutes: post.readingMinutes,
