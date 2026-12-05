@@ -10,7 +10,12 @@ const source = (
     'import next from "./.open-next/worker.js";',
     'const next = { fetch: async () => new Response("next-render") };',
   )
-  .replace('import "./.open-next/server-functions/default/handler.mjs";', "");
+  .replace('import "./.open-next/server-functions/default/handler.mjs";', "")
+  // A data: URL can't resolve relative imports, so point at the real file.
+  .replace(
+    'from "./security-headers.mjs";',
+    `from "${new URL("../apps/web/security-headers.mjs", import.meta.url).href}";`,
+  );
 const { default: pages } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
 );
