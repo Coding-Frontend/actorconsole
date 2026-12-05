@@ -494,9 +494,9 @@
   background-color: hsl(var(--background));
 }
 
-/* Published policies use their own reading styles. The prose utility classes
-   are not available in this Tailwind build, so legal copy needs explicit type,
-   spacing, and list rules. */
+/* Published policies use their own reading styles, with explicit type,
+   spacing, and list rules. Other long-form text uses the typography plugin's
+   prose classes, themed in tailwind.config.ts. */
 .policy-content {
   color: hsl(var(--foreground));
   font-size: 1rem;

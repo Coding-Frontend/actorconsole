@@ -17,6 +17,10 @@ describe("builder user history units", () => {
         window={30}
       />,
     );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "New Actors" }), {
+      button: 0,
+      ctrlKey: false,
+    });
     expect(screen.getByText("Daily discoveries")).toBeTruthy();
     expect(screen.getByText("74")).toBeTruthy();
     expect(screen.getByText(/discovery date, not the publication date/)).toBeTruthy();
@@ -25,6 +29,11 @@ describe("builder user history units", () => {
       ctrlKey: false,
     });
     expect(screen.getByText(/may include republications/)).toBeTruthy();
+  });
+
+  it("opens on active users, which most builders have data for", () => {
+    render(<BuilderProfileChart trends={[]} window={30} />);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("Active users");
   });
 
   it.each([7, 30, 90])("labels rolling user history explicitly in a %s-day view", (window) => {

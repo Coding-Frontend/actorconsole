@@ -231,7 +231,7 @@ export function PublicActorDocumentation({
       </TabsList>
       <TabsContent value="readme">
         {docs.readme ? (
-          <ApifyMarkdown markdown={docs.readme} />
+          <CollapsibleReadme markdown={docs.readme} />
         ) : (
           <Unavailable label="README" />
         )}
@@ -494,6 +494,42 @@ function RatingsAndReviews({
       >
         View ratings and reviews on Apify <ExternalLink className="h-4 w-4" />
       </a>
+    </div>
+  );
+}
+
+/** Long READMEs open at a readable height; the full text stays in the page for search. */
+const README_PREVIEW_CHARS = 6000;
+
+function CollapsibleReadme({ markdown }: { markdown: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = markdown.length > README_PREVIEW_CHARS;
+  const collapsed = long && !expanded;
+  return (
+    <div>
+      <div
+        id="actor-readme-body"
+        className={collapsed ? "relative max-h-[1400px] overflow-hidden" : undefined}
+      >
+        <ApifyMarkdown markdown={markdown} topLevel="h3" />
+        {collapsed ? (
+          <div
+            aria-hidden="true"
+            className="from-card pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t to-transparent"
+          />
+        ) : null}
+      </div>
+      {long ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="actor-readme-body"
+          onClick={() => setExpanded((value) => !value)}
+          className="border-border bg-card hover:bg-accent focus-visible:ring-ring mt-4 inline-flex h-10 items-center rounded-sm border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2"
+        >
+          {expanded ? "Show less" : "Show full README"}
+        </button>
+      ) : null}
     </div>
   );
 }

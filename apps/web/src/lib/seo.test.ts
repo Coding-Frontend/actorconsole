@@ -6,6 +6,7 @@ import {
   createPageMetadata,
   serializeJsonLd,
   SITE_URL,
+  siteImageSrc,
   siteStructuredData,
 } from "./seo";
 
@@ -122,5 +123,17 @@ describe("public search and sharing metadata", () => {
       expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1200, 630]);
       expect(data.length).toBeLessThan(1_000_000);
     }
+  });
+});
+
+describe("site image sources", () => {
+  it("turns this site's own image URLs into paths next/image can optimise", () => {
+    expect(siteImageSrc(`${SITE_URL}/images/og/seo.png`)).toBe("/images/og/seo.png");
+    expect(siteImageSrc("/images/og/faq.png")).toBe("/images/og/faq.png");
+  });
+
+  it("leaves images on other hosts unchanged", () => {
+    const remote = "https://images.apify.com/cover.png";
+    expect(siteImageSrc(remote)).toBe(remote);
   });
 });

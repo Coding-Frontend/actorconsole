@@ -133,7 +133,7 @@ export default async function AdminTicketDetailPage({
                       {formatDate(m.createdAt, { withTime: true })}
                     </span>
                   </div>
-                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <div className="prose prose-sm max-w-none">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.body}</ReactMarkdown>
                   </div>
                 </div>

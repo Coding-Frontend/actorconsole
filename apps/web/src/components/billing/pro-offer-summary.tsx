@@ -67,7 +67,7 @@ export function ProPrice({ offer }: { offer?: ProOffer }) {
       <p className="text-muted-foreground min-h-5 text-sm">
         {offer
           ? offer.gateway.key === "codingfrontend"
-            ? `${offerPrice(offer.option) ?? "Price confirmed at checkout"} for one ${offer.option.interval}. Pay once.`
+            ? `${offerPrice(offer.option) ?? "Price confirmed at checkout"} for one ${offer.option.interval}, paid upfront. No automatic renewal.`
             : offer.option.interval === "year"
             ? `${offerPrice(offer.option) ?? "Annual total confirmed at checkout"} billed yearly · Charged for the full year`
             : "Billed monthly. Cancel future renewals anytime."
