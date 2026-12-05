@@ -15,8 +15,22 @@ import {
 
 const number = (value: number | null) =>
   value == null
-    ? "Unavailable"
+    ? "—"
     : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+
+/** Store categories arrive as constants such as SOCIAL_MEDIA. */
+const categoryLabel = (category: string) =>
+  category
+    .toLowerCase()
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const MAX_CATEGORIES = 3;
+function categorySummary(value: unknown) {
+  const names = categoryNames(value).map(categoryLabel);
+  const shown = names.slice(0, MAX_CATEGORIES).join(" · ");
+  return names.length > MAX_CATEGORIES ? `${shown} · +${names.length - MAX_CATEGORIES} more` : shown;
+}
 const selectClass =
   "h-10 w-full rounded-sm border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -41,9 +55,9 @@ export async function ActorResearchView({
     <div className="space-y-8">
       <form
         action={path}
-        className="border-border grid items-end gap-4 border-y py-5 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]"
+        className="border-border grid grid-cols-2 items-end gap-3 border-y py-5 sm:gap-4 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]"
       >
-        <label htmlFor="research-query" className="space-y-2 text-sm font-medium">
+        <label htmlFor="research-query" className="col-span-2 space-y-2 text-sm font-medium lg:col-span-1">
           Search Actors
           <Input
             name="q"
@@ -194,7 +208,7 @@ export async function ActorResearchView({
                     {actor.description || "No public description available."}
                   </p>
                   <p className="text-muted-foreground mt-2 text-xs">
-                    {categoryNames(actor.categories).join(" · ")}
+                    {categorySummary(actor.categories)}
                   </p>
                   <p className="text-muted-foreground mt-2 text-xs">
                     {priceSummary ??
@@ -276,7 +290,7 @@ export async function ActorResearchView({
       <p className="text-muted-foreground max-w-[75ch] text-xs leading-5">
         Public Store usage is a demand signal, not search volume or verified revenue. New users
         compares the all-time user count with the nearest snapshot within three days before the
-        selected window. Missing history is shown as unavailable. Runs always cover 30 days. Catalog
+        selected window. Missing history is shown as —. Runs always cover 30 days. Catalog
         counts may lag Apify.
       </p>
       <EarningsMethod />

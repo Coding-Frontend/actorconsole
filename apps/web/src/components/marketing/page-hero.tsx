@@ -10,6 +10,8 @@ type PageHeroProps = {
   description: ReactNode;
   aside?: ReactNode;
   tone?: PageHeroTone;
+  /** Smaller type and padding for utility pages such as status. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -38,6 +40,7 @@ export function PageHero({
   description,
   aside,
   tone = "paper",
+  compact = false,
   className,
 }: PageHeroProps) {
   const palette = tones[tone];
@@ -50,11 +53,18 @@ export function PageHero({
         <HomeGridCell
           className={cn(
             aside ? "col-span-8" : "col-span-12",
-            "px-6 py-12 sm:px-8 sm:py-16 lg:p-12",
+            compact ? "px-6 py-10 sm:px-8 lg:p-10" : "px-6 py-12 sm:px-8 sm:py-16 lg:p-12",
           )}
         >
-          <p className={cn("type-kicker eyebrow-line mb-8", palette.kicker)}>{kicker}</p>
-          <h1 className="font-display text-foreground max-w-[15ch] text-[clamp(2.625rem,5.2vw,5.25rem)]">
+          <p className={cn("type-kicker eyebrow-line", compact ? "mb-5" : "mb-8", palette.kicker)}>
+            {kicker}
+          </p>
+          <h1
+            className={cn(
+              "font-display text-foreground max-w-[15ch]",
+              compact ? "text-[clamp(2.25rem,3.8vw,3.5rem)]" : "text-[clamp(2.625rem,5.2vw,5.25rem)]",
+            )}
+          >
             {title}
           </h1>
           <p
@@ -67,7 +77,12 @@ export function PageHero({
           </p>
         </HomeGridCell>
         {aside ? (
-          <HomeGridCell className="bg-card/5 col-span-4 flex items-end px-6 py-14 sm:px-8 sm:py-20 lg:p-10">
+          <HomeGridCell
+            className={cn(
+              "bg-card/5 col-span-4 flex items-end px-6 sm:px-8 lg:p-10",
+              compact ? "py-10" : "py-14 sm:py-20",
+            )}
+          >
             <div className="w-full">{aside}</div>
           </HomeGridCell>
         ) : null}

@@ -2,6 +2,7 @@
 
 import { EarningsMethod } from "@/components/intelligence/earnings-summary";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { BuilderWindow } from "@actorconsole/shared/builders";
 import { ComparisonPanel } from "./comparison-panel";
 import { ComparisonWorkspace } from "./comparison-workspace";
+import { COMPARISON_PRESETS } from "./comparison-presets";
 import {
   actorComparisonRows,
   builderComparisonRows,
@@ -365,6 +367,23 @@ export function PublicComparisonExplorer({
           <p className="text-muted-foreground mt-2 text-sm">
             Search above, then add up to four more for a side-by-side view.
           </p>
+          {mode === "page" ? (
+            <div className="mt-6">
+              <p className="text-muted-foreground text-xs">Or start from a popular comparison</p>
+              <ul className="mt-3 flex list-none flex-wrap justify-center gap-2 p-0">
+                {COMPARISON_PRESETS[kind].map((preset) => (
+                  <li key={preset.label}>
+                    <Link
+                      href={publicComparisonHref(kind, preset.ids, window)}
+                      className="border-border hover:border-ring/60 hover:bg-accent inline-flex items-center rounded-sm border px-3 py-2 text-sm font-medium transition-colors"
+                    >
+                      {preset.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       )}
       {displayItems.length ? (

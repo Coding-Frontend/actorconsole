@@ -148,7 +148,10 @@ async function LeaderboardTable({ filters, page }: { filters: Filters; page: num
         </p>
         <p>
           {metricLabel(filters.metric, filters.window)} ·{" "}
-          {filters.direction === "asc" ? "Lowest first" : "Highest first"}
+          {filters.direction === "asc" ? "Lowest first" : "Highest first"} ·{" "}
+          <a href="#earnings-method" className="underline underline-offset-4 hover:text-foreground">
+            How revenue is estimated
+          </a>
         </p>
       </div>
       <div
@@ -279,7 +282,7 @@ async function LeaderboardTable({ filters, page }: { filters: Filters; page: num
                       usersMetric === "total-users" ? builder.totalUsers : builder.activeUsers,
                     )}
                   </td>
-                  <td className="w-[48%] px-2 py-4 align-top sm:w-64 sm:px-4 lg:w-72 lg:align-middle">
+                  <td className="w-[40%] px-2 py-4 align-top sm:w-48 sm:px-4 lg:w-52 lg:align-middle">
                     <EarningsBand value={builder.earnings} compact emphasizeCentral />
                     <p className="mt-2 text-[10px] text-muted-foreground sm:text-[11px]">
                       {builder.earnings?.coveredActors ?? 0}/{builder.actorCount} Actors covered
