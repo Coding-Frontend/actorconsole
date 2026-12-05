@@ -17,7 +17,7 @@ export default function Page() {
           { label: "Pricing calculator" },
         ]}
       />
-      <ToolNavigation active="pricing" surface="dashboard" />
+      <ToolNavigation active="pricing" />
       <PricingTool />
     </div>
   );

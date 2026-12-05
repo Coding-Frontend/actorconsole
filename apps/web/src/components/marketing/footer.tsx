@@ -26,8 +26,6 @@ const groups: Array<{ title: string; links: Array<{ href: string; label: string 
       { href: "/research", label: "Actor research" },
       { href: "/builders", label: "Leaderboard" },
       { href: "/actors/compare", label: "Compare Actors" },
-      { href: "/tools/pricing", label: "Pricing calculator" },
-      { href: "/tools/seo", label: "SEO audit" },
     ],
   },
   {

@@ -35,7 +35,7 @@ export const PRODUCT_FAQ_GROUPS: FaqGroup[] = [
         category: "ActorConsole",
         question: "Can I research Actors before connecting my Apify account?",
         answer:
-          "Yes. You can browse public Apify Store research at /research, explore the builder leaderboard at /builders, and use the public pricing calculator and listing SEO audit. Managing your own Actors requires an account, a workspace, and an Apify connection.",
+          "Yes. You can browse public Apify Store research at /research, explore the builder leaderboard at /builders, and compare Actors at /actors/compare. The pricing calculator and listing SEO audit need a free account. Managing your own Actors requires an account, a workspace, and an Apify connection.",
       },
     ],
   },

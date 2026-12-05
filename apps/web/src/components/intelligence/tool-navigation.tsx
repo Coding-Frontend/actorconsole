@@ -2,14 +2,9 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function ToolNavigation({
-  active,
-  surface = "public",
-}: {
-  active: "pricing" | "seo";
-  surface?: "public" | "dashboard";
-}) {
-  const basePath = surface === "dashboard" ? "/dashboard/tools" : "/tools";
+/** Switches between the dashboard's pricing calculator and SEO audit. */
+export function ToolNavigation({ active }: { active: "pricing" | "seo" }) {
+  const basePath = "/dashboard/tools";
   return (
     <nav
       aria-label="Research tools"
@@ -27,15 +22,15 @@ export function ToolNavigation({
             "border-b-2 py-2 font-medium transition-colors",
             active === tool.id
               ? "border-signal-orange text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:border-border border-transparent",
+              : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
           )}
         >
           {tool.label}
         </Link>
       ))}
       <Link
-        href={surface === "dashboard" ? "/dashboard/research" : "/research"}
-        className="text-muted-foreground hover:text-foreground ml-auto inline-flex items-center gap-2 py-2"
+        href="/dashboard/research"
+        className="ml-auto inline-flex items-center gap-2 py-2 text-muted-foreground hover:text-foreground"
       >
         Actor research <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </Link>

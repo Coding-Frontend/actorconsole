@@ -41,7 +41,8 @@ export async function ActorResearchView({
   filters: ResearchFilters;
   path: string;
 }) {
-  const seoPath = path.startsWith("/dashboard/") ? "/dashboard/tools/seo" : "/tools/seo";
+  // The SEO audit lives in the dashboard, so public research doesn't link to it.
+  const seoPath = path.startsWith("/dashboard/") ? "/dashboard/tools/seo" : null;
   const [result, categories] = await Promise.all([
     getActorResearch(filters).catch(() => null),
     getResearchCategories().catch(() => [] as string[]),
@@ -110,9 +111,11 @@ export async function ActorResearchView({
       </form>
       <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-3 text-sm">
         <p>{result ? `${result.total.toLocaleString()} matching Actors` : "Catalog unavailable"}</p>
-        <Link href={seoPath} className="underline underline-offset-4">
-          Audit a listing
-        </Link>
+        {seoPath ? (
+          <Link href={seoPath} className="underline underline-offset-4">
+            Audit a listing
+          </Link>
+        ) : null}
       </div>
       {!result ? (
         <div role="alert" className="border-border border p-8">
@@ -249,13 +252,15 @@ export async function ActorResearchView({
                   <div className="flex flex-wrap gap-2">
                     <WatchButton storeActorId={actor.id} />
                     <PublicCompareButton item={comparison} />
-                    <Button asChild size="sm" variant="ghost">
-                      <Link
-                        href={`${seoPath}?actor=${encodeURIComponent(`${actor.username}/${actor.actorName}`)}`}
-                      >
-                        SEO audit
-                      </Link>
-                    </Button>
+                    {seoPath ? (
+                      <Button asChild size="sm" variant="ghost">
+                        <Link
+                          href={`${seoPath}?actor=${encodeURIComponent(`${actor.username}/${actor.actorName}`)}`}
+                        >
+                          SEO audit
+                        </Link>
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </article>

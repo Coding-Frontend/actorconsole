@@ -10,10 +10,9 @@ export async function contentSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     { url: BASE_URL, changeFrequency: "weekly", priority: 1 },
     { url: `${BASE_URL}/features`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${BASE_URL}/pricing`, changeFrequency: "monthly", priority: 0.9 },
-    { url: `${BASE_URL}/tools`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE_URL}/chrome-extension`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${BASE_URL}/builders`, changeFrequency: "weekly", priority: 0.8 },
-    ...["research", "tools/seo", "tools/pricing", "actors/compare", "builders/compare"].map(
+    ...["research", "actors/compare", "builders/compare"].map(
       (path) => ({
         url: `${BASE_URL}/${path}`,
         changeFrequency: "weekly" as const,

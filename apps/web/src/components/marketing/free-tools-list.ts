@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Calculator, Columns2, SearchCheck, TrendingUp } from "lucide-react";
+import { BarChart3, Columns2, TrendingUp } from "lucide-react";
 
 export type FreeTool = {
   href: string;
@@ -27,17 +27,5 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     icon: Columns2,
     title: "Compare Actors",
     body: "Users, runs, pricing and demand trends, side by side.",
-  },
-  {
-    href: "/tools/pricing",
-    icon: Calculator,
-    title: "Pricing calculator",
-    body: "Model per-result prices, break-even points and margins before publishing.",
-  },
-  {
-    href: "/tools/seo",
-    icon: SearchCheck,
-    title: "Listing SEO audit",
-    body: "Check a public listing's metadata, documentation and clarity.",
   },
 ];

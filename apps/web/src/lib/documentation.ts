@@ -358,7 +358,7 @@ export const DOC_GUIDES: DocGuide[] = [
       },
     ],
     links: [
-      { label: "Open pricing calculator", href: "/tools/pricing" },
+      { label: "Open pricing calculator", href: "/dashboard/tools/pricing" },
       { label: "Open Actors", href: "/dashboard/actors" },
       { label: "Pricing tool reference", href: "/docs/mcp-tools" },
     ],
@@ -392,7 +392,7 @@ export const DOC_GUIDES: DocGuide[] = [
       { label: "Research keywords", href: "/dashboard/keywords" },
       { label: "Compare Actors", href: "/actors/compare" },
       { label: "Explore builders", href: "/builders" },
-      { label: "Run an SEO audit", href: "/tools/seo" },
+      { label: "Run an SEO audit", href: "/dashboard/tools/seo" },
     ],
     keywords: [
       "competition",

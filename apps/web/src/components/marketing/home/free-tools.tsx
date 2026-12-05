@@ -20,7 +20,7 @@ export function FreeTools() {
         </HomeGridCell>
         <HomeGridCell className="col-span-5 flex items-end px-6 pb-8 sm:px-8 lg:p-12 lg:pb-8">
           <p className="text-muted-foreground text-[17px] leading-8">
-            Explore the Store, size up competitors and check a listing before you connect your
+            Explore the Store, size up competitors and compare Actors before you connect your
             Apify account.
           </p>
         </HomeGridCell>
@@ -32,10 +32,10 @@ export function FreeTools() {
   );
 }
 
-/** The five public tools as link cards; shared by the home page and /tools. */
+/** The public tools as link cards. */
 export function FreeToolCards() {
   return (
-    <ul className="grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-5">
+    <ul className="grid list-none gap-3 p-0 sm:grid-cols-3">
       {FREE_TOOLS.map(({ href, icon: Icon, title, body }) => (
         <li key={href}>
           <Link
