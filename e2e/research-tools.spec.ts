@@ -112,7 +112,7 @@ for (const viewport of [
           await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         ).toBe(true);
         const footer = page.getByRole("contentinfo");
-        const tools = footer.getByRole("navigation", { name: "Tools", exact: true });
+        const tools = footer.getByRole("navigation", { name: "Free tools", exact: true });
         await expect(tools.getByRole("link", { name: "SEO audit" })).toBeVisible();
         await expect(tools.getByRole("link", { name: "Pricing calculator" })).toBeVisible();
         const product = footer.getByRole("navigation", { name: "Product", exact: true });
