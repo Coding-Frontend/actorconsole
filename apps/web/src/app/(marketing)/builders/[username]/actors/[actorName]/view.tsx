@@ -1,7 +1,7 @@
 import { EarningsBand } from "@/components/intelligence/earnings-summary";
 import type { Metadata } from "next";
 import { cache } from "react";
-import { createPageMetadata } from "@/lib/seo";
+import { actorStructuredData, createPageMetadata, serializeJsonLd } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
@@ -14,6 +14,7 @@ import { PublicActorDocumentation } from "@/components/marketing/public-actor-do
 import { PublicCompareButton } from "@/components/comparison/public-comparison-provider";
 import { actorCompareItem } from "@/components/comparison/public-comparison-items";
 import { getBuilderActorDetail } from "@/lib/builders";
+import { getInitialActorDocumentation } from "@/lib/public-actor-documentation";
 import {
   BUILDER_WINDOWS,
   type BuilderWindow,
@@ -92,15 +93,20 @@ export default async function BuilderActorPage({
 }) {
   const [{ username, actorName }, query] = await Promise.all([params, searchParams]);
   const window = catalogWindow(query.window);
-  const actor =
-    initialData !== undefined
-      ? initialData
-      : await getActor(username, actorName, window);
+  // Documentation is read in parallel with the Actor so server rendering adds no extra round trip.
+  const [actor, initialDocumentation] = await Promise.all([
+    initialData !== undefined ? initialData : getActor(username, actorName, window),
+    getInitialActorDocumentation(username, actorName),
+  ]);
   if (!actor) notFound();
   const observedTrendDays = actor.trend.filter((point) => point.observed).length;
 
   return (
     <div className="bg-mist">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(actorStructuredData(actor)) }}
+      />
       <HomeGridSection>
         <HomeGridRow>
           <HomeGridCell className="col-span-12 px-6 py-8 sm:px-8 sm:py-10 lg:p-12">
@@ -319,6 +325,7 @@ export default async function BuilderActorPage({
                   detailsSyncedAt={actor.detailsSyncedAt?.toISOString() ?? null}
                   lastSeenAt={actor.lastSeenAt?.toISOString() ?? null}
                   apifyUrl={actor.apifyUrl}
+                  initialDocumentation={initialDocumentation}
                 />
               )}
             </div>

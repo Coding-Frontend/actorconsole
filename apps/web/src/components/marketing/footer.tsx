@@ -5,7 +5,8 @@ import { POLICY_META } from "@actorconsole/shared";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { HomeGridCell, HomeGridRow } from "@/components/marketing/home-grid";
-import { CHROME_EXTENSION_STORE_URL } from "@/lib/chrome-extension";
+import { CHROME_EXTENSION_SETUP_PATH } from "@/lib/chrome-extension";
+import { SUPPORT_EMAIL } from "@/lib/seo";
 
 const groups: Array<{ title: string; links: Array<{ href: string; label: string }> }> = [
   {
@@ -16,7 +17,7 @@ const groups: Array<{ title: string; links: Array<{ href: string; label: string 
       { href: "/builders", label: "Leaderboard" },
       { href: "/research", label: "Actor research" },
       { href: "/docs", label: "Docs" },
-      { href: CHROME_EXTENSION_STORE_URL, label: "Chrome extension" },
+      { href: CHROME_EXTENSION_SETUP_PATH, label: "Chrome extension" },
       { href: "/changelog", label: "Changelog" },
       { href: "/faq", label: "FAQ" },
       { href: "/status", label: "Status" },
@@ -33,7 +34,7 @@ const groups: Array<{ title: string; links: Array<{ href: string; label: string 
     title: "Company",
     links: [
       { href: "/about", label: "About" },
-      { href: "/customers", label: "Customers" },
+      { href: "/use-cases", label: "Use cases" },
       { href: "/blog", label: "Blog" },
       { href: "/contact", label: "Contact" },
     ],
@@ -106,6 +107,9 @@ export function MarketingFooter({ homeGrid = false }: { homeGrid?: boolean }) {
             <HomeGridCell className="text-muted-foreground col-span-9 flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-4 text-xs sm:px-8 sm:py-6">
               <span>© {new Date().getFullYear()} ActorConsole</span>
               <span>Not affiliated with Apify Technologies</span>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-foreground">
+                {SUPPORT_EMAIL}
+              </a>
               <Link prefetch={false} href="/legal/privacy" className="hover:text-foreground">
                 Privacy
               </Link>

@@ -1,7 +1,7 @@
 import { EarningsBand } from "@/components/intelligence/earnings-summary";
 import type { Metadata } from "next";
 import { cache } from "react";
-import { createPageMetadata } from "@/lib/seo";
+import { builderStructuredData, createPageMetadata, serializeJsonLd } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ExternalLink, PlayCircle, Search, Star, Users } from "lucide-react";
@@ -161,6 +161,10 @@ export default async function BuilderProfilePage({
   const partialRuns = latestRunCoverage && latestRunCoverage.known < latestRunCoverage.total;
   return (
     <div className="bg-mist">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(builderStructuredData(profile)) }}
+      />
       <HomeGridSection>
         <HomeGridRow>
           <HomeGridCell className="col-span-12 px-6 py-8 sm:px-8 sm:py-10 lg:p-12">

@@ -7,7 +7,9 @@ import { selectProOffers, type CheckoutGateway } from "./pro-billing-offers";
 export const getPublicProOffers = cache(async () => {
   try {
     const response = await fetch(`${SERVER_API_BASE_URL}/payment-gateways`, {
-      cache: "no-store",
+      // Short revalidation keeps price edits visible within a minute and lets
+      // pages that show prices be cached.
+      next: { revalidate: 60 },
       signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) return [];

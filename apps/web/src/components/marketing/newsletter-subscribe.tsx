@@ -69,9 +69,11 @@ export function NewsletterSubscribe() {
     <form onSubmit={onSubmit} className="w-full">
       <div className="flex w-full items-stretch gap-2">
       <div className="relative min-w-0 flex-1">
-        <Mail className="text-slate absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" />
+        <Mail aria-hidden="true" className="text-slate absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2" />
         <Input
           type="email"
+          aria-label="Email address"
+          autoComplete="email"
           placeholder="you@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

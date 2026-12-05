@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { SECURITY_HEADERS } from "./security-headers.mjs";
 
 const canonicalSite = new URL(
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://actorconsole.com",
@@ -7,6 +8,8 @@ const canonicalSite = new URL(
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Don't advertise the framework in every response.
+  poweredByHeader: false,
   output: "standalone",
   assetPrefix: process.env.NEXT_PUBLIC_CATALOG_ASSET_ORIGIN || undefined,
   crossOrigin: "anonymous",
@@ -62,6 +65,11 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: "/customers",
+        destination: "/use-cases",
+        permanent: true,
+      },
+      {
         source: "/compare",
         destination: "/features",
         permanent: true,
@@ -96,15 +104,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/(.*)",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
-        ],
+        headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })),
       },
     ];
   },

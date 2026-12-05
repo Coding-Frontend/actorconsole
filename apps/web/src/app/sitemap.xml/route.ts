@@ -6,6 +6,12 @@ export const dynamic = "force-dynamic";
 
 const kinds = ["builders", "actors"] as const;
 
+/**
+ * Last catalog index this instance served. A brief API failure then serves the
+ * previous index instead of a 503, so crawlers keep every sitemap they knew.
+ */
+let lastCatalogIndex: string | null = null;
+
 export async function GET() {
   try {
     const response = await fetch(`${SERVER_API_BASE_URL}/public/sitemap/catalog`, {
@@ -28,15 +34,23 @@ export async function GET() {
             paths.push(`/sitemap-${kind}-${page}.xml`);
           }
         }
-        return sitemapXml(
+        const index = sitemapXml(
           "sitemapindex",
           paths.map((path) => `<sitemap>${sitemapLocation(absoluteUrl(path))}</sitemap>`),
         );
+        lastCatalogIndex = await index.clone().text();
+        return index;
       }
     }
   } catch {
-    // Return a retryable failure instead of temporarily dropping catalog links.
+    // Fall through to the last known index, then to a retryable failure.
   }
+  if (lastCatalogIndex) {
+    return new Response(lastCatalogIndex, {
+      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+  // Without a known index, a retryable 503 is safer than temporarily dropping catalog links.
   return new Response("Sitemap temporarily unavailable", {
     status: 503,
     headers: { "cache-control": "no-store", "retry-after": "300" },

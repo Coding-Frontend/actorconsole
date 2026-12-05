@@ -215,7 +215,13 @@ export default async function BlogPostPage({
       <Section variant="muted">
         <Container className="max-w-3xl">
           <article className="blueprint-frame prose prose-gray dark:prose-invert max-w-none bg-card p-6 sm:p-8 lg:p-10">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content ?? ""}</ReactMarkdown>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              // The page hero owns the only <h1>; a "#" heading in CMS content becomes an <h2>.
+              components={{ h1: ({ children }) => <h2>{children}</h2> }}
+            >
+              {post.content ?? ""}
+            </ReactMarkdown>
           </article>
         </Container>
       </Section>

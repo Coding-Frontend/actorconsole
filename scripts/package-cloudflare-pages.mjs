@@ -10,6 +10,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { SECURITY_HEADERS } from "../apps/web/security-headers.mjs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -118,10 +119,7 @@ writeFileSync(
   join(output, "_headers"),
   [
     "/*",
-    "  X-Content-Type-Options: nosniff",
-    "  X-Frame-Options: DENY",
-    "  Referrer-Policy: strict-origin-when-cross-origin",
-    "  Permissions-Policy: camera=(), microphone=(), geolocation=()",
+    ...Object.entries(SECURITY_HEADERS).map(([key, value]) => `  ${key}: ${value}`),
     "/_next/static/*",
     "  Cache-Control: public, max-age=31536000, immutable",
     "https://actorconsole-git.pages.dev/*",

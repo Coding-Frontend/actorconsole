@@ -64,9 +64,10 @@ export function AuthBrandSteps({
   return (
     <>
       <p className="type-kicker text-signal-orange">{eyebrow}</p>
-      <h2 className="font-display-tight mt-6 max-w-xl text-4xl leading-[0.98] sm:text-5xl">
+      {/* Brand copy beside the form; a paragraph keeps the page's own <h1> first. */}
+      <p className="font-display-tight mt-6 max-w-xl text-4xl leading-[0.98] sm:text-5xl">
         {title}
-      </h2>
+      </p>
       <p className="text-muted-foreground mt-5 max-w-md text-base leading-7">{description}</p>
 
       <div className="border-border mt-12 space-y-5 border-t pt-8">

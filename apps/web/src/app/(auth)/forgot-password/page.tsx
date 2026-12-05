@@ -4,6 +4,8 @@ import { Panel } from "@/components/ui/panel";
 import { AuthBrandSteps, AuthFrame } from "@/components/auth/auth-frame";
 import { PasswordRecoveryForm } from "@/components/auth/password-recovery-form";
 
+export const metadata = { title: "Reset your password" };
+
 export default function ForgotPasswordPage() {
   return (
     <AuthFrame

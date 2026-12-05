@@ -33,7 +33,7 @@ describe("public subscription offers", () => {
     expect(offers[0].option.amountMinor).toBe(1900);
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/payment-gateways$/);
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
-      cache: "no-store",
+      next: { revalidate: 60 },
       signal: expect.any(AbortSignal),
     });
     expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();

@@ -20,30 +20,43 @@ function headingText(node: ReactNode): string {
   return "";
 }
 
-const getPublishedPolicy = cache(async (slug: string) => {
-  // Published policies are fetched from the API; unavailable content stays unpublished.
-  let policy: { title: string; body: string; version: string; publishedAt: Date | null } | null =
-    null;
-  try {
-    const response = await fetch(SERVER_API_BASE_URL + "/policies/" + slug, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!response.ok && response.status !== 404) throw new Error("Policy API unavailable");
-    const row = response.ok ? (await response.json()).data : null;
-    if (row)
-      policy = {
+type PublishedPolicy = { title: string; body: string; version: string; publishedAt: Date | null };
+
+const fetchPolicy = cache(
+  async (slug: string): Promise<PublishedPolicy | null | "unavailable"> => {
+    try {
+      const response = await fetch(SERVER_API_BASE_URL + "/policies/" + slug, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (response.status === 404) return null;
+      if (!response.ok) return "unavailable";
+      const row = (await response.json()).data;
+      if (!row) return null;
+      return {
         title: row.title,
         body: row.body,
         version: row.version,
         publishedAt: row.publishedAt ? new Date(row.publishedAt) : null,
       };
-  } catch {
-    // The policy API is temporarily unavailable.
-  }
+    } catch {
+      return "unavailable";
+    }
+  },
+);
 
+/**
+ * Only a 404 means "not published". A failed request throws to the error
+ * boundary instead: the page never emits noindex during an API outage (which
+ * would deindex Terms or Privacy), and visitors never see a published policy
+ * described as unpublished. The root loading boundary streams first, so the
+ * status stays 200; the error screen offers a retry.
+ */
+async function getPublishedPolicy(slug: string) {
+  const policy = await fetchPolicy(slug);
+  if (policy === "unavailable") throw new Error(`Policy ${slug} is temporarily unavailable`);
   return policy;
-});
+}
 
 export const dynamic = "force-dynamic";
 

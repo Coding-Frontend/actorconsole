@@ -27,9 +27,13 @@ export function selectProOffers(gateways: readonly CheckoutGateway[]): ProOffer[
   });
 }
 
+/**
+ * A fixed locale keeps server and browser output identical (no hydration
+ * mismatch) and avoids "US$19.00" on one page and "$19.00" on another.
+ */
 export function offerPrice(option: ProBillingOption) {
   if (option.amountMinor === undefined || !option.currency) return null;
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: option.currency }).format(
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: option.currency }).format(
     option.amountMinor / currencyMinorUnitFactor(option.currency),
   );
 }

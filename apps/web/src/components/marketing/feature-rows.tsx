@@ -1,13 +1,13 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { FeatureIcon } from "@/components/marketing/features/feature-icon";
-import { featureMeta } from "@/components/marketing/features/features-meta";
+import { featureMeta, type FeatureMeta } from "@/components/marketing/features/features-meta";
 import { HomeGridCell, HomeGridRow } from "@/components/marketing/home-grid";
 
 export function FeatureRows({ className }: { className?: string }) {
   return (
     <div className={cn("border-border/60 border-t", className)} aria-label="ActorConsole features">
-      {featureMeta.map(({ id, icon: Icon, badge, title, body, tags, number }, index) => (
+      {(featureMeta as readonly FeatureMeta[]).map(({ id, icon: Icon, title, body, tags, number, screenshot }, index) => (
         <article
           key={id}
           className={cn(index > 0 && "border-border/60 border-t")}
@@ -19,10 +19,7 @@ export function FeatureRows({ className }: { className?: string }) {
               <FeatureIcon icon={Icon} className="md:mt-8" />
             </HomeGridCell>
             <HomeGridCell className="col-span-10 px-6 py-10 sm:px-8 md:col-span-11 lg:p-12 lg:py-16">
-              <Badge variant="outline" className="border-signal-orange/30 text-signal-orange">
-                {badge}
-              </Badge>
-              <h3 className="font-display-tight text-foreground mt-5 max-w-3xl text-[30px] sm:text-[38px]">
+              <h3 className="font-display-tight text-foreground max-w-3xl text-[30px] sm:text-[38px]">
                 {title}
               </h3>
               <p className="text-muted-foreground mt-5 max-w-3xl text-[16px] leading-7">{body}</p>
@@ -34,6 +31,16 @@ export function FeatureRows({ className }: { className?: string }) {
                   </div>
                 ))}
               </div>
+              {screenshot ? (
+                <Image
+                  src={screenshot.src}
+                  alt={screenshot.alt}
+                  width={screenshot.width}
+                  height={screenshot.height}
+                  sizes="(min-width: 1024px) 880px, 100vw"
+                  className="border-border mt-8 h-auto w-full max-w-4xl rounded-md border"
+                />
+              ) : null}
             </HomeGridCell>
           </HomeGridRow>
         </article>

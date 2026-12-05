@@ -13,7 +13,8 @@ export function ApifyMarkdown({ markdown }: { markdown: string }) {
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw, rehypeSanitize]}
         components={{
-          h1: heading("h1", "mt-0 text-3xl sm:text-4xl"),
+          // The Actor page owns the only <h1>; README titles render as <h2> with h1 sizing.
+          h1: heading("h2", "mt-0 text-3xl sm:text-4xl"),
           h2: heading("h2", "mt-10 border-b border-border pb-3 text-2xl sm:text-3xl"),
           h3: heading("h3", "mt-8 text-xl sm:text-2xl"),
           h4: heading("h4", "mt-7 text-lg sm:text-xl"),
@@ -102,7 +103,7 @@ export function ApifyMarkdown({ markdown }: { markdown: string }) {
               </code>
             );
           },
-          img: ({ src, alt }) => (
+          img: ({ src, alt, width, height }) => (
             // Apify READMEs commonly use screenshots and workflow diagrams.
             // Native images preserve animated assets and avoid rewriting
             // arbitrary third-party Markdown URLs through Next Image.
@@ -110,7 +111,11 @@ export function ApifyMarkdown({ markdown }: { markdown: string }) {
             <img
               src={src}
               alt={alt ?? ""}
+              // Keep README dimensions when present so images reserve space (no layout shift).
+              width={width}
+              height={height}
               loading="lazy"
+              decoding="async"
               className="border-border bg-muted/20 my-7 h-auto max-w-full rounded-md border object-contain"
             />
           ),

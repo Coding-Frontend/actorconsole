@@ -126,15 +126,21 @@ export function ApifyConnectionGuide() {
             <div className="mt-5 space-y-4 text-sm leading-6">
               <ChromeExtensionLink />
               <ol className="list-decimal space-y-2 pl-5">
-                <li>Install the ActorConsole Apify Connector from the Chrome Web Store.</li>
+                <li>
+                  Install the ActorConsole Apify Connector from the Chrome Web Store and pin it to
+                  the toolbar.
+                </li>
                 <li>
                   Open its sidebar, choose <strong>Sign in with ActorConsole</strong>, and select{" "}
                   <strong>Authorize browser</strong> on the page that opens.
                 </li>
                 <li>Sign in to Apify Console in Chrome and reload it.</li>
                 <li>
-                  Choose a workspace and Apify account in the sidebar, then connect and approve
-                  cookie access.
+                  Choose a workspace and Apify account in the sidebar, then choose{" "}
+                  <strong>Connect account</strong> and allow cookie access.
+                </li>
+                <li>
+                  Back on the Apify connection page, click <strong>Check connection now</strong>.
                 </li>
               </ol>
               <p className="text-muted-foreground border-border border-t pt-4 text-xs leading-5">
