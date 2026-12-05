@@ -4,7 +4,6 @@ import { ArrowRight, Check, Play } from "lucide-react";
 import { PLAN_ACTOR_LIMITS } from "@actorconsole/shared";
 import { Button } from "@/components/ui/button";
 import { HomeGridSection } from "@/components/marketing/home-grid";
-import { CHROME_EXTENSION_SETUP_PATH } from "@/lib/chrome-extension";
 import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
 
@@ -20,7 +19,7 @@ export function HomeHero() {
       <div aria-hidden="true" className={styles.heroGlow} />
       <div className="relative px-6 pb-16 pt-16 text-center sm:px-8 sm:pt-20 lg:px-12 lg:pb-20 lg:pt-24">
         <Link
-          href={CHROME_EXTENSION_SETUP_PATH}
+          href="/chrome-extension"
           className={cn(
             styles.rise,
             "border-border bg-card/70 text-muted-foreground hover:text-foreground hover:border-ring/60 inline-flex max-w-full items-center gap-2.5 rounded-full border py-1 pl-1 pr-3.5 text-sm transition-colors",

@@ -20,9 +20,12 @@ const navLinks = [
   { href: "/features", label: "Features" },
   { href: "/pricing", label: "Pricing" },
   { href: "/builders", label: "Leaderboard" },
-  { href: "/research", label: "Actor research" },
+  { href: "/tools", label: "Free tools" },
   { href: "/docs", label: "Docs" },
 ];
+
+/** The free-tools hub stays highlighted on each tool it links to. */
+const FREE_TOOL_PATHS = ["/research", "/tools", "/actors/compare", "/builders/compare"];
 
 /** Pages render their own <main>, so focus it directly instead of relying on an id. */
 function skipToMainContent(event: MouseEvent<HTMLAnchorElement>) {
@@ -34,8 +37,14 @@ function skipToMainContent(event: MouseEvent<HTMLAnchorElement>) {
   main.scrollIntoView();
 }
 
-function isNavLinkActive(pathname: string, href: string) {
+function matchesPath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function isNavLinkActive(pathname: string, href: string) {
+  if (href === "/tools") return FREE_TOOL_PATHS.some((path) => matchesPath(pathname, path));
+  if (href === "/builders" && matchesPath(pathname, "/builders/compare")) return false;
+  return matchesPath(pathname, href);
 }
 
 export function MarketingHeader({ isAuthenticated }: { isAuthenticated?: boolean }) {

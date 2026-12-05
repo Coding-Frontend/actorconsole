@@ -1,5 +1,6 @@
 import { createPageMetadata } from "@/lib/seo";
 import { DocGuideContent } from "@/components/docs/doc-guide-content";
+import { DocsGuideIndex } from "@/components/docs/docs-guide-index";
 import { findDocGuide } from "@/lib/documentation";
 
 export const metadata = createPageMetadata({
@@ -11,5 +12,9 @@ export const metadata = createPageMetadata({
 });
 
 export default function DocsPage() {
-  return <DocGuideContent guide={findDocGuide("getting-started")!} />;
+  return (
+    <DocGuideContent guide={findDocGuide("getting-started")!}>
+      <DocsGuideIndex />
+    </DocGuideContent>
+  );
 }

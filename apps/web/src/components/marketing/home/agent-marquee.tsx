@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Code2 } from "lucide-react";
 import { HomeGridSection } from "@/components/marketing/home-grid";
-import { MCP_QUICKSTART_PATH, supportedAiTools } from "@/components/marketing/ai-tools";
+import { supportedAiTools } from "@/components/marketing/ai-tools";
 import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
 
@@ -15,7 +15,7 @@ function ToolList({ copy = false }: { copy?: boolean }) {
       {supportedAiTools.map((tool) => (
         <li key={tool.name}>
           <Link
-            href={MCP_QUICKSTART_PATH}
+            href={tool.setupHref}
             tabIndex={copy ? -1 : undefined}
             className="border-border bg-card/60 text-foreground hover:border-ring/60 flex items-center gap-3 whitespace-nowrap rounded-sm border px-5 py-3.5 text-[15px] font-medium transition-colors"
           >

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { MCP_TOOL_NAMES } from "@actorconsole/shared";
 import { HomeGridCell, HomeGridRow, HomeGridSection } from "@/components/marketing/home-grid";
-import { MCP_QUICKSTART_PATH, supportedAiTools } from "@/components/marketing/ai-tools";
+import { MCP_CONFIG_PATH, supportedAiTools } from "@/components/marketing/ai-tools";
 import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
 
@@ -33,7 +33,7 @@ export function McpSection() {
             {featured.map((tool) => (
               <li key={tool.name}>
                 <Link
-                  href={MCP_QUICKSTART_PATH}
+                  href={tool.setupHref}
                   className={cn(
                     styles.cardLift,
                     "border-border bg-card/60 hover:border-ring/60 flex items-center gap-3 rounded-sm border px-4 py-3 text-sm font-medium",
@@ -54,7 +54,7 @@ export function McpSection() {
             ))}
             <li>
               <Link
-                href={MCP_QUICKSTART_PATH}
+                href={MCP_CONFIG_PATH}
                 className="text-foreground hover:text-signal-orange flex items-center gap-2 px-4 py-3 text-sm font-medium"
               >
                 All setup guides

@@ -637,20 +637,67 @@ export const DOC_GUIDES: DocGuide[] = [
     title: "Configure your MCP client",
     group: "MCP",
     summary:
-      "Launch the built MCP entry point with Node.js. Replace the example path with the absolute path to your repository and keep the workspace credential in private client settings.",
+      "Pick your client below. Each one launches the built MCP entry point with Node.js: replace the example path with the absolute path to your repository, and keep the workspace credential in private client settings.",
     sections: [
       {
-        id: "json",
-        title: "Claude Code or Cursor",
-        codeLabel: "MCP server entry",
-        code: '{\n  "mcpServers": {\n    "actorconsole": {\n      "command": "node",\n      "args": ["/absolute/path/actorconsole.com/apps/mcp/dist/index.js"],\n      "env": {\n        "ACTORCONSOLE_API_KEY": "al_your_workspace_credential",\n        "API_BASE_URL": "http://localhost:4000"\n      }\n    }\n  }\n}',
+        id: "claude-code",
+        title: "Claude Code",
+        collapsed: true,
+        paragraphs: [
+          "Add the server from a terminal. Use --scope user to make it available in every project.",
+        ],
+        codeLabel: "Terminal",
+        code: "claude mcp add actorconsole \\\n  -e ACTORCONSOLE_API_KEY=al_your_workspace_credential \\\n  -e API_BASE_URL=http://localhost:4000 \\\n  -- node /absolute/path/actorconsole.com/apps/mcp/dist/index.js",
+      },
+      {
+        id: "cursor",
+        title: "Cursor",
+        collapsed: true,
+        paragraphs: [
+          "Add this to ~/.cursor/mcp.json for every project, or .cursor/mcp.json for one project.",
+        ],
+        codeLabel: "mcp.json",
+        code: "{\n  \"mcpServers\": {\n    \"actorconsole\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"/absolute/path/actorconsole.com/apps/mcp/dist/index.js\"\n      ],\n      \"env\": {\n        \"ACTORCONSOLE_API_KEY\": \"al_your_workspace_credential\",\n        \"API_BASE_URL\": \"http://localhost:4000\"\n      }\n    }\n  }\n}",
+      },
+      {
+        id: "vscode",
+        title: "VS Code and GitHub Copilot",
+        collapsed: true,
+        paragraphs: [
+          "Add this to .vscode/mcp.json in your workspace. Copilot's agent mode uses the same file.",
+        ],
+        codeLabel: ".vscode/mcp.json",
+        code: "{\n  \"servers\": {\n    \"actorconsole\": {\n      \"type\": \"stdio\",\n      \"command\": \"node\",\n      \"args\": [\n        \"/absolute/path/actorconsole.com/apps/mcp/dist/index.js\"\n      ],\n      \"env\": {\n        \"ACTORCONSOLE_API_KEY\": \"al_your_workspace_credential\",\n        \"API_BASE_URL\": \"http://localhost:4000\"\n      }\n    }\n  }\n}",
+      },
+      {
+        id: "windsurf",
+        title: "Windsurf",
+        collapsed: true,
+        paragraphs: [
+          "Add this to ~/.codeium/windsurf/mcp_config.json, then refresh the MCP servers.",
+        ],
+        codeLabel: "mcp_config.json",
+        code: "{\n  \"mcpServers\": {\n    \"actorconsole\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"/absolute/path/actorconsole.com/apps/mcp/dist/index.js\"\n      ],\n      \"env\": {\n        \"ACTORCONSOLE_API_KEY\": \"al_your_workspace_credential\",\n        \"API_BASE_URL\": \"http://localhost:4000\"\n      }\n    }\n  }\n}",
       },
       {
         id: "codex",
         title: "Codex",
         collapsed: true,
-        codeLabel: "config.toml server entry",
-        code: '[mcp_servers.actorconsole]\ncommand = "node"\nargs = ["/absolute/path/actorconsole.com/apps/mcp/dist/index.js"]\n\n[mcp_servers.actorconsole.env]\nACTORCONSOLE_API_KEY = "al_your_workspace_credential"\nAPI_BASE_URL = "http://localhost:4000"',
+        paragraphs: [
+          "Add this to ~/.codex/config.toml.",
+        ],
+        codeLabel: "config.toml",
+        code: "[mcp_servers.actorconsole]\ncommand = \"node\"\nargs = [\"/absolute/path/actorconsole.com/apps/mcp/dist/index.js\"]\n\n[mcp_servers.actorconsole.env]\nACTORCONSOLE_API_KEY = \"al_your_workspace_credential\"\nAPI_BASE_URL = \"http://localhost:4000\"",
+      },
+      {
+        id: "other-clients",
+        title: "Other MCP clients",
+        collapsed: true,
+        paragraphs: [
+          "Most clients accept the same mcpServers JSON as Cursor. Point the command at node, pass the built entry point as the only argument, and set both environment variables.",
+        ],
+        codeLabel: "MCP server entry",
+        code: "{\n  \"mcpServers\": {\n    \"actorconsole\": {\n      \"command\": \"node\",\n      \"args\": [\n        \"/absolute/path/actorconsole.com/apps/mcp/dist/index.js\"\n      ],\n      \"env\": {\n        \"ACTORCONSOLE_API_KEY\": \"al_your_workspace_credential\",\n        \"API_BASE_URL\": \"http://localhost:4000\"\n      }\n    }\n  }\n}",
       },
       {
         id: "http",
