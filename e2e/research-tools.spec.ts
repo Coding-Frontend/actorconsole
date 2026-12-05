@@ -25,6 +25,8 @@ for (const viewport of [
   }, testInfo) => {
     test.setTimeout(60_000);
     await page.setViewportSize(viewport);
+    // localStorage needs a loaded page on the site's origin.
+    await page.goto("/actors/compare");
     for (const theme of ["light", "dark"]) {
       for (const kind of ["actors", "builders"]) {
         await page.evaluate((selected) => localStorage.setItem("ac-theme", selected), theme);

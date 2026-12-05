@@ -62,6 +62,19 @@ async function login(page: Page, email: string, currentPassword = password) {
   await expect(page).toHaveURL(/\/dashboard(?:\/onboarding)?(?:\?|$)/);
 }
 
+/** Workspace routes send users without a workspace back to onboarding. */
+async function createWorkspace(page: Page, name: string) {
+  await page.goto("/dashboard/onboarding");
+  await page.getByLabel("Workspace name", { exact: true }).fill(name);
+  const created = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/account/business-profiles") &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+  expect((await created).status()).toBe(201);
+}
+
 test("signup, verification, workspace creation, Apify connection, and signout", async ({
   page,
 }) => {
@@ -258,6 +271,7 @@ test("dashboard pricing calculator recalculates, rejects fractional volume, rese
   page,
 }) => {
   await signup(page);
+  await createWorkspace(page, "Pricing calculator workspace");
   await page.goto("/dashboard/tools/pricing");
   const scenario = page.getByRole("region", { name: "Pricing scenario" });
   await expect(scenario.getByText("$38.00", { exact: true })).toBeVisible();
@@ -282,6 +296,7 @@ test("dashboard pricing calculator recalculates, rejects fractional volume, rese
 
 test("dashboard SEO audit loads, filters recommendations, and exports", async ({ page }) => {
   await signup(page);
+  await createWorkspace(page, "SEO audit workspace");
   await page.route("**/api/public/seo?*", (route) => route.fulfill({ json: { data: seoAudit } }));
   await page.goto("/dashboard/tools/seo?actor=owner%2Factor");
   await expect(page.getByLabel("Public Actor", { exact: true })).toHaveValue("owner/actor");
