@@ -20,12 +20,12 @@ const navLinks = [
   { href: "/features", label: "Features" },
   { href: "/pricing", label: "Pricing" },
   { href: "/builders", label: "Leaderboard" },
-  { href: "/tools", label: "Free tools" },
+  { href: "/research", label: "Actor research" },
   { href: "/docs", label: "Docs" },
 ];
 
-/** The free-tools hub stays highlighted on each tool it links to. */
-const FREE_TOOL_PATHS = ["/research", "/tools", "/actors/compare", "/builders/compare"];
+/** Actor comparison sits under research in the header. */
+const RESEARCH_PATHS = ["/research", "/actors/compare"];
 
 /** Pages render their own <main>, so focus it directly instead of relying on an id. */
 function skipToMainContent(event: MouseEvent<HTMLAnchorElement>) {
@@ -42,8 +42,7 @@ function matchesPath(pathname: string, href: string) {
 }
 
 function isNavLinkActive(pathname: string, href: string) {
-  if (href === "/tools") return FREE_TOOL_PATHS.some((path) => matchesPath(pathname, path));
-  if (href === "/builders" && matchesPath(pathname, "/builders/compare")) return false;
+  if (href === "/research") return RESEARCH_PATHS.some((path) => matchesPath(pathname, path));
   return matchesPath(pathname, href);
 }
 

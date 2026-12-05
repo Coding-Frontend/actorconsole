@@ -64,6 +64,10 @@ const nextConfig: NextConfig = {
         destination: "/docs",
         permanent: true,
       },
+      // The public calculators moved into the dashboard; the hub that listed them is gone.
+      { source: "/tools", destination: "/research", permanent: true },
+      { source: "/tools/pricing", destination: "/dashboard/tools/pricing", permanent: true },
+      { source: "/tools/seo", destination: "/dashboard/tools/seo", permanent: true },
       {
         source: "/customers",
         destination: "/features#who-its-for",

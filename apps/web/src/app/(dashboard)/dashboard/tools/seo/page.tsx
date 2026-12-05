@@ -19,7 +19,7 @@ export default function Page() {
           { label: "SEO audit" },
         ]}
       />
-      <ToolNavigation active="seo" surface="dashboard" />
+      <ToolNavigation active="seo" />
       <Suspense fallback={<ToolContentSkeleton kind="seo" />}>
         <SeoTool />
       </Suspense>

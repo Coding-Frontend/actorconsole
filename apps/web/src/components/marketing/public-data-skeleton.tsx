@@ -267,21 +267,6 @@ export function ToolContentSkeleton({ kind }: { kind: PublicToolKind }) {
   );
 }
 
-export function ToolPageSkeleton({ kind }: { kind: PublicToolKind }) {
-  return (
-    <main role="status" aria-label="Loading public tool" aria-busy="true">
-      <PublicGridSection>
-        <div aria-hidden="true">
-          <IntroSkeleton breadcrumb={kind !== "sdk"} />
-        </div>
-      </PublicGridSection>
-      <PublicGridSection>
-        <ToolContentSkeleton kind={kind} />
-      </PublicGridSection>
-    </main>
-  );
-}
-
 export function CatalogDetailSkeleton({ kind }: { kind: "builder" | "actor" }) {
   return (
     <main className="bg-mist" role="status" aria-label={`Loading ${kind} profile`} aria-busy="true">
