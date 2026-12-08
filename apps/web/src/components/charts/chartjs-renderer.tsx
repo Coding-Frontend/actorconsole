@@ -49,6 +49,15 @@ function formatValue(value: number | null, series: ChartJsSeries) {
   return series.formatValue?.(value) ?? formatChartValue(value, series.format);
 }
 
+function formatTooltipLabel<T extends object>(props: ChartJsChartProps<T>, point: T, index: number) {
+  const series = props.series[index]!;
+  const value = numericValue(point, series.key);
+  return (
+    props.tooltipLabel?.(point, series, value, index) ??
+    `${series.label}: ${formatValue(value, series)}`
+  );
+}
+
 /** Resolve semantic CSS colors before passing them to the canvas API. */
 function chartTheme() {
   const probe = document.createElement("span");
@@ -252,9 +261,17 @@ function configuration<T extends object>(
                   ? ""
                   : (props.tooltipTitle?.(data[index]!, index) ?? labels[index]);
               },
-              label: (context) => {
-                const item = series[context.datasetIndex]!;
-                return `${item.label}: ${formatValue(numericValue(data[context.dataIndex]!, item.key), item)}`;
+              label: ({ dataIndex, datasetIndex }) =>
+                formatTooltipLabel(props, data[dataIndex]!, datasetIndex),
+              afterBody: (items) => {
+                const point = data[items[0]?.dataIndex ?? -1];
+                if (!props.tooltipLabel || !point) return [];
+                // Chart.js skips null points. Include their contextual labels without plotting them.
+                return series.flatMap((item, index) =>
+                  visible(item) && numericValue(point, item.key) === null
+                    ? formatTooltipLabel(props, point, index)
+                    : [],
+                );
               },
             },
           },
@@ -324,13 +341,13 @@ export function ChartJsRenderer<T extends object>(props: ChartJsChartProps<T>) {
     const chart = chartRef.current;
     if (!point || !chart) return;
     activeIndex.current = index;
-    const visible = props.series.filter(
-      (item) => !props.state || props.state.visibleSeries.has(item.key),
+    const labels = props.series.flatMap((item, seriesIndex) =>
+      !props.state || props.state.visibleSeries.has(item.key)
+        ? formatTooltipLabel(props, point, seriesIndex)
+        : [],
     );
     const title = props.tooltipTitle?.(point, index) ?? String(field(point, props.xKey) ?? "");
-    setReading(
-      `${title}. ${visible.map((item) => `${item.label}: ${formatValue(numericValue(point, item.key), item)}`).join(". ")}`,
-    );
+    setReading(`${title}. ${labels.join(". ")}`);
     const elements = props.series.flatMap((item, datasetIndex) =>
       chart.isDatasetVisible(datasetIndex) && numericValue(point, item.key) !== null
         ? [{ datasetIndex, index }]

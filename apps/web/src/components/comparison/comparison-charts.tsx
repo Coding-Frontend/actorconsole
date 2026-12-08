@@ -224,6 +224,16 @@ function EarningsChart({ items }: { items: PublicCompareItem[] }) {
   );
 }
 
+function historyObservation(value: number | null, coverage?: { known: number; total: number }) {
+  return {
+    value: fullNumber(value),
+    partial: value !== null && coverage !== undefined && coverage.known < coverage.total,
+    coverage: coverage
+      ? `${fullNumber(coverage.known)}/${fullNumber(coverage.total)} Actors ${value === null ? "with data" : "counted"}`
+      : null,
+  };
+}
+
 function HistoryChart({
   items,
   metric,
@@ -242,6 +252,9 @@ function HistoryChart({
   );
   const hasTrend = observed.some((count) => count >= 2);
   const coverageKey = metric === "users" ? "usersCoverage" : "runsCoverage";
+  const historyByItem = items.map(
+    (item) => new Map(item.history?.map((point) => [point.date, point])),
+  );
   const partialItems = items.filter((item) =>
     item.history?.some((point) => {
       const coverage = point[coverageKey];
@@ -257,8 +270,8 @@ function HistoryChart({
         </p>
         {partialItems.length ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Partial totals for {partialItems.map((item) => item.title).join(", ")}. Only available
-            Actor counters are included; unknown values are not counted as zero.
+            Some dates have partial totals for {partialItems.map((item) => item.title).join(", ")}.
+            The tooltip shows Actor coverage for each date.
           </p>
         ) : null}
       </figcaption>
@@ -270,13 +283,21 @@ function HistoryChart({
             xKey="date"
             series={items.map((item, index) => ({
               key: `series${index}`,
-              label: `${item.title}${partialItems.includes(item) ? " (partial)" : ""}`,
+              label: item.title,
               color: comparisonColors[index]!,
               pointRadius: 2,
-              formatValue: fullNumber,
             }))}
             xLabelFormatter={dateLabel}
             tooltipTitle={(point) => dateLabel(String(point.date))}
+            tooltipLabel={(point, series, value, index) => {
+              const entry = historyByItem[index]?.get(point.date);
+              const observation = historyObservation(value, entry?.[coverageKey]);
+              const label = observation.partial ? `${series.label} (Partial)` : series.label;
+              return [
+                `${label}: ${value === null ? "Unavailable" : observation.value}`,
+                observation.coverage ?? "Actor coverage unavailable",
+              ];
+            }}
             yAxis={{ formatValue: compact, integer: true }}
           />
         </div>
@@ -286,7 +307,7 @@ function HistoryChart({
             <span className="mb-2 block font-medium text-foreground">
               Activity history is forming
             </span>
-            At least two complete daily snapshots are needed to show a trend.
+            At least two daily observations are needed to show a trend.
           </span>
         </ChartEmpty>
       )}
@@ -304,15 +325,17 @@ function HistoryChart({
           {data.map((point) => (
             <tr key={point.date}>
               <th>{point.date}</th>
-              {items.map((item) => {
-                const entry = item.history?.find((entry) => entry.date === point.date);
-                const coverage = entry?.[coverageKey];
+              {items.map((item, index) => {
+                const entry = historyByItem[index]?.get(point.date);
+                const observation = historyObservation(
+                  entry?.[metric] ?? null,
+                  entry?.[coverageKey],
+                );
                 return (
                   <td key={item.id}>
-                    {fullNumber(entry?.[metric] ?? null)}
-                    {coverage && coverage.known < coverage.total
-                      ? ` · ${coverage.known}/${coverage.total} Actors`
-                      : ""}
+                    {observation.value}
+                    {observation.partial ? " (Partial)" : ""}
+                    {observation.coverage ? ` · ${observation.coverage}` : ""}
                   </td>
                 );
               })}
@@ -321,7 +344,7 @@ function HistoryChart({
         </tbody>
       </table>
       <p className="mt-4 text-xs leading-5 text-muted-foreground">
-        Missing or incomplete days remain gaps.{" "}
+        Dates without a daily total remain gaps.{" "}
         {items
           .filter((_, index) => observed[index] < 2)
           .map((item) => item.title)

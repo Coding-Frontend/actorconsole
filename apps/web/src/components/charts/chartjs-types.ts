@@ -35,6 +35,12 @@ export type ChartJsChartProps<T extends object> = {
   className?: string;
   xLabelFormatter?: (label: string, index: number) => string;
   tooltipTitle?: (point: T, index: number) => string;
+  tooltipLabel?: (
+    point: T,
+    series: ChartJsSeries,
+    value: number | null,
+    seriesIndex: number,
+  ) => string | string[];
   yAxis?: ValueAxis;
   additionalAxes?: Record<string, ValueAxis>;
   showDataLabels?: boolean;
