@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { actorConsoleApi } from "../lib/actorconsole-api.js";
+import { resolveInternalActorIds } from "../lib/actor-ids.js";
 import { errorResult, jsonResult } from "../lib/respond.js";
 
 const optimizationField = z.enum(["title", "description", "pricing"]);
@@ -169,6 +170,44 @@ export function registerOptimizeTools(server: McpServer) {
         );
       } catch (error) {
         return errorResult("Failed to get actor change status", error);
+      }
+    },
+  );
+
+  server.tool(
+    "list_actor_optimization_runs",
+    "Page through past proposal runs, newest first, with each Actor's current and proposed score. Open one with get_actor_optimization_run.",
+    {
+      page: z.number().int().min(1).optional().default(1),
+      limit: z.number().int().min(1).max(100).optional().default(20),
+      kind: optimizationKind.optional(),
+      status: z.string().trim().min(1).max(50).optional(),
+    },
+    async ({ page, limit, kind, status }) => {
+      try {
+        const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+        if (kind) query.set("kind", kind);
+        if (status) query.set("status", status);
+        return jsonResult(await actorConsoleApi(`/actors/optimization/runs?${query}`));
+      } catch (error) {
+        return errorResult("Failed to list optimization runs", error);
+      }
+    },
+  );
+
+  server.tool(
+    "get_actor_optimization_summary",
+    "Read the latest proposal result, status, and score change for each of up to 100 Actors. Actors with no proposal yet are left out.",
+    { actorIds: z.array(z.string().min(1)).min(1).max(100) },
+    async ({ actorIds }) => {
+      try {
+        const ids = await resolveInternalActorIds(actorIds);
+        const query = new URLSearchParams({ actorIds: ids.join(",") });
+        return jsonResult({
+          results: await actorConsoleApi<unknown[]>(`/actors/optimization/summary?${query}`),
+        });
+      } catch (error) {
+        return errorResult("Failed to get optimization summary", error);
       }
     },
   );

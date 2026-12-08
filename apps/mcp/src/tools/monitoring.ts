@@ -3,7 +3,15 @@ import { z } from "zod";
 import { actorConsoleApi } from "../lib/actorconsole-api.js";
 import { errorResult, jsonResult } from "../lib/respond.js";
 
-const SNAPSHOT_METADATA_KEYS = new Set(["id", "actorId", "capturedAt", "createdAt", "updatedAt"]);
+interface LogoBatch {
+  id: string;
+  status: string;
+  [key: string]: unknown;
+}
+const ACTIVE_LOGO_BATCH = new Set(["QUEUED", "RUNNING"]);
+const LOGO_BATCH_POLL_MS = 2_000;
+
+const SNAPSHOT_METADATA_KEYS =new Set(["id", "actorId", "capturedAt", "createdAt", "updatedAt"]);
 
 interface Snapshot {
   id: string;
@@ -24,7 +32,7 @@ export function diffSnapshots(from: Snapshot, to: Snapshot) {
 export function registerMonitoringTools(server: McpServer) {
   server.tool(
     "list_logo_recommendations",
-    "Page through logo recommendations for tracked Actors. Pending items can be applied with apply_logo_recommendation or dismissed.",
+    "Page through logo recommendations for tracked Actors. Filter by search text, website (websiteId from includeSummary), or whether the Actor has a picture (thumbnail=missing). Pending items can be applied one at a time, in bulk with bulk_apply_logo_recommendations, or dismissed.",
     {
       status: z
         .enum(["PENDING", "APPLIED", "DISMISSED", "SUPERSEDED"])
@@ -32,10 +40,18 @@ export function registerMonitoringTools(server: McpServer) {
         .default("PENDING"),
       page: z.number().int().min(1).optional().default(1),
       limit: z.number().int().min(1).max(200).optional().default(50),
+      search: z.string().trim().min(1).max(200).optional(),
+      websiteId: z.string().min(1).max(191).optional(),
+      thumbnail: z.enum(["all", "missing", "existing"]).optional(),
+      includeSummary: z.boolean().optional().default(false),
     },
-    async ({ status, page, limit }) => {
+    async ({ status, page, limit, search, websiteId, thumbnail, includeSummary }) => {
       try {
         const query = new URLSearchParams({ status, page: String(page), limit: String(limit) });
+        if (search) query.set("q", search);
+        if (websiteId) query.set("websiteId", websiteId);
+        if (thumbnail) query.set("thumbnail", thumbnail);
+        if (includeSummary) query.set("summary", "true");
         return jsonResult(await actorConsoleApi(`/actors/logo-recommendations?${query}`));
       } catch (error) {
         return errorResult("Failed to list logo recommendations", error);
@@ -75,6 +91,101 @@ export function registerMonitoringTools(server: McpServer) {
         );
       } catch (error) {
         return errorResult("Failed to dismiss logo recommendation", error);
+      }
+    },
+  );
+
+  server.tool(
+    "bulk_apply_logo_recommendations",
+    "Queue a background batch that uploads many pending recommended logos to their Actors on Apify. This changes live Store listings; get explicit approval first. Track it with get_logo_apply_batch and cancel the rest with stop_logo_apply_batch.",
+    { recommendationIds: z.array(z.string().min(1).max(191)).min(1).max(5_000) },
+    async ({ recommendationIds }) => {
+      try {
+        return jsonResult(
+          await actorConsoleApi("/actors/logo-recommendations/batches", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ ids: recommendationIds }),
+          }),
+        );
+      } catch (error) {
+        return errorResult("Failed to queue logo batch", error);
+      }
+    },
+  );
+
+  server.tool(
+    "bulk_dismiss_logo_recommendations",
+    "Dismiss many pending logo recommendations without changing the Actors. Returns the ids that were dismissed; ids no longer pending are skipped.",
+    { recommendationIds: z.array(z.string().min(1).max(191)).min(1).max(5_000) },
+    async ({ recommendationIds }) => {
+      try {
+        return jsonResult(
+          await actorConsoleApi("/actors/logo-recommendations/dismiss", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ ids: recommendationIds }),
+          }),
+        );
+      } catch (error) {
+        return errorResult("Failed to dismiss logo recommendations", error);
+      }
+    },
+  );
+
+  server.tool(
+    "get_logo_apply_batch",
+    "Read a bulk logo batch's status and per-Actor outcomes. Without batchId it reads the workspace's active batch (null when none is running). Set waitSeconds (max 40) to wait until it finishes.",
+    {
+      batchId: z.string().min(1).optional(),
+      waitSeconds: z.number().int().min(0).max(40).optional().default(0),
+    },
+    async ({ batchId, waitSeconds }) => {
+      try {
+        const read = async () =>
+          batchId
+            ? await actorConsoleApi<LogoBatch>(
+                `/actors/logo-recommendations/batches/${encodeURIComponent(batchId)}`,
+              )
+            : (
+                await actorConsoleApi<{ batch: LogoBatch | null }>(
+                  "/actors/logo-recommendations/batches/active",
+                )
+              ).batch;
+        const deadline = Date.now() + waitSeconds * 1_000;
+        let batch = await read();
+        while (
+          batch &&
+          ACTIVE_LOGO_BATCH.has(batch.status) &&
+          Date.now() + LOGO_BATCH_POLL_MS <= deadline
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, LOGO_BATCH_POLL_MS));
+          batch = await read();
+        }
+        return jsonResult({
+          batch,
+          finished: batch ? !ACTIVE_LOGO_BATCH.has(batch.status) : null,
+        });
+      } catch (error) {
+        return errorResult("Failed to get logo batch", error);
+      }
+    },
+  );
+
+  server.tool(
+    "stop_logo_apply_batch",
+    "Stop a bulk logo batch. The Actor in progress finishes; Actors not yet started go back to pending.",
+    { batchId: z.string().min(1) },
+    async ({ batchId }) => {
+      try {
+        return jsonResult(
+          await actorConsoleApi(
+            `/actors/logo-recommendations/batches/${encodeURIComponent(batchId)}/stop`,
+            { method: "POST" },
+          ),
+        );
+      } catch (error) {
+        return errorResult("Failed to stop logo batch", error);
       }
     },
   );

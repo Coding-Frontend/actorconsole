@@ -1130,6 +1130,7 @@ export const openApiSpec = {
                         "notifications:read",
                         "notifications:write",
                         "usage:read",
+                        "usage:write",
                         "pricing:read",
                         "pricing:write",
                         "publishing:read",

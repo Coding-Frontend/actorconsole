@@ -145,7 +145,8 @@ export function assertApiKeyActorScope(
 /**
  * Workspace intelligence (profitability, expenses, Store watches) is open to
  * interactive sessions and to granular MCP credentials, which must hold the
- * matching capability. Legacy and personal API keys stay interactive-only.
+ * matching capability (expense writes need usage:write). Legacy and personal
+ * API keys stay interactive-only.
  */
 export function requireInteractiveOrMcpCapability() {
   return async (c: Context<AppEnv>, next: Next) => {
@@ -156,14 +157,22 @@ export function requireInteractiveOrMcpCapability() {
     const path = c.req.path;
     const isWatch = /^\/intelligence\/watches(\/|$)/.test(path);
     const isReport = read && /^\/intelligence\/(profitability|costs|earnings)$/.test(path);
-    if (!granular || (!isWatch && !isReport)) {
+    // Recording or deleting one expense; the routes check the Actor allowlist themselves.
+    const method = c.req.method.toUpperCase();
+    const isCostWrite =
+      (method === "POST" && /^\/intelligence\/actors\/[^/]+\/costs$/.test(path)) ||
+      (method === "DELETE" && /^\/intelligence\/costs\/[^/]+$/.test(path));
+    if (!granular || (!isWatch && !isReport && !isCostWrite)) {
       throw new AppError(
         "interactive_session_required",
         "This operation requires an interactive sign-in session",
         403,
       );
     }
-    assertApiKeyCapability(session, isWatch ? (read ? "actors:read" : "actors:write") : "usage:read");
+    assertApiKeyCapability(
+      session,
+      isWatch ? (read ? "actors:read" : "actors:write") : isCostWrite ? "usage:write" : "usage:read",
+    );
     // Aggregate financial data would reveal Actors outside a restricted credential's allowlist.
     if (isReport) assertApiKeyUnscoped(session);
     return next();

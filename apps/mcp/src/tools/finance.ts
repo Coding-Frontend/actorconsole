@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { actorConsoleApi } from "../lib/actorconsole-api.js";
+import { resolveInternalActorId } from "../lib/actor-ids.js";
 import { errorResult, jsonResult } from "../lib/respond.js";
 
 const day = z
@@ -133,6 +134,68 @@ export function registerFinanceTools(server: McpServer) {
         );
       } catch (error) {
         return errorResult("Failed to remove Store watch", error);
+      }
+    },
+  );
+
+  server.tool(
+    "update_store_watch",
+    "Turn change alerts on or off for a watched public Store Actor, by the watch id from list_store_watches.",
+    { watchId: z.string().min(1), alertsEnabled: z.boolean() },
+    async ({ watchId, alertsEnabled }) => {
+      try {
+        return jsonResult(
+          await actorConsoleApi(`/intelligence/watches/${encodeURIComponent(watchId)}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ alertsEnabled }),
+          }),
+        );
+      } catch (error) {
+        return errorResult("Failed to update Store watch", error);
+      }
+    },
+  );
+
+  server.tool(
+    "add_actor_cost",
+    "Record an external expense against a tracked Actor, such as a third-party API or proxy bill, so profitability subtracts it. Pass eventId to avoid recording the same expense twice. Needs the usage:write permission.",
+    {
+      actorId: z.string().min(1),
+      source: z.string().trim().min(1).max(100),
+      amountUsd: z.number().finite().min(0.000001).max(1_000_000),
+      incurredAt: z.string().datetime().optional(),
+      runId: z.string().trim().min(1).max(100).optional(),
+      eventId: z.string().trim().min(1).max(100).optional(),
+    },
+    async ({ actorId, ...cost }) => {
+      try {
+        const id = await resolveInternalActorId(actorId);
+        return jsonResult(
+          await actorConsoleApi(`/intelligence/actors/${encodeURIComponent(id)}/costs`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(cost),
+          }),
+        );
+      } catch (error) {
+        return errorResult("Failed to add Actor cost", error);
+      }
+    },
+  );
+
+  server.tool(
+    "delete_actor_cost",
+    "Permanently delete one recorded external expense by the id from list_actor_costs. Requires confirm=true. Needs the usage:write permission.",
+    { costId: z.string().min(1), confirm: z.literal(true) },
+    async ({ costId }) => {
+      try {
+        await actorConsoleApi(`/intelligence/costs/${encodeURIComponent(costId)}`, {
+          method: "DELETE",
+        });
+        return jsonResult({ deleted: true, costId });
+      } catch (error) {
+        return errorResult("Failed to delete Actor cost", error);
       }
     },
   );

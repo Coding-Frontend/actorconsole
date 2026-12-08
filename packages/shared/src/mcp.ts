@@ -70,6 +70,18 @@ export const MCP_TOOL_NAMES = [
   "remove_store_watch",
   "sync_financial_data",
   "get_background_job",
+  "bulk_apply_logo_recommendations",
+  "bulk_dismiss_logo_recommendations",
+  "get_logo_apply_batch",
+  "stop_logo_apply_batch",
+  "update_actor_copy",
+  "get_actor_analytics",
+  "submit_actor_category_feedback",
+  "list_actor_optimization_runs",
+  "get_actor_optimization_summary",
+  "update_store_watch",
+  "add_actor_cost",
+  "delete_actor_cost",
 ] as const;
 
 /** Published version of @actorconsole/mcp. A test keeps this equal to apps/mcp/package.json. */
@@ -168,6 +180,24 @@ export const MCP_TOOL_SUMMARIES: Record<McpToolName, string> = {
   sync_financial_data:
     "Queue or run a usage, costs, or revenue refresh for the account or tracked Actors.",
   get_background_job: "Read (and optionally wait for) a queued sync, refresh, or publishing job.",
+  bulk_apply_logo_recommendations:
+    "Queue a background batch that uploads many pending recommended logos to their Actors on Apify.",
+  bulk_dismiss_logo_recommendations: "Dismiss many pending logo recommendations at once.",
+  get_logo_apply_batch:
+    "Read a bulk logo batch's status and per-Actor outcomes (default: the active batch).",
+  stop_logo_apply_batch:
+    "Stop a bulk logo batch; Actors not yet started go back to pending.",
+  update_actor_copy:
+    "Set an Actor's title, description, SEO title, or SEO description on Apify to exact text you supply.",
+  get_actor_analytics: "Read one Actor's monthly Store analytics from Apify.",
+  submit_actor_category_feedback:
+    "Send Apify a correction request about an Actor's assigned Store categories.",
+  list_actor_optimization_runs: "Page through past proposal runs with per-Actor scores.",
+  get_actor_optimization_summary:
+    "Read the latest proposal result and score for up to 100 Actors.",
+  update_store_watch: "Turn alerts on or off for a watched public Store Actor.",
+  add_actor_cost: "Record an external expense (for example an API bill) against a tracked Actor.",
+  delete_actor_cost: "Delete one recorded external expense (requires confirm).",
 };
 
 /** Client-visible input guide for every registered tool. Names and defaults
@@ -237,7 +267,7 @@ export const MCP_TOOL_INPUTS: Record<McpToolName, string> = {
   delete_publishing_schedule: "scheduleId (required) and confirm=true (required).",
   recheck_optimization_result: "resultId (required).",
   list_logo_recommendations:
-    "status (PENDING, APPLIED, DISMISSED, SUPERSEDED), page, and limit (1–200); all optional.",
+    "status (PENDING, APPLIED, DISMISSED, SUPERSEDED), page, limit (1–200), search, websiteId, thumbnail (all, missing, existing), and includeSummary; all optional.",
   apply_logo_recommendation: "recommendationId (required).",
   dismiss_logo_recommendation: "recommendationId (required).",
   list_keyword_watches: "None.",
@@ -259,6 +289,23 @@ export const MCP_TOOL_INPUTS: Record<McpToolName, string> = {
     "report (usage, costs, revenue; required); scope (account or actors; default account).",
   get_background_job:
     "kind (actor_refresh, publishing_operation, inventory_refresh) and jobId (required); waitSeconds (optional, 0–40).",
+  bulk_apply_logo_recommendations: "recommendationIds (required, 1–5,000).",
+  bulk_dismiss_logo_recommendations: "recommendationIds (required, 1–5,000).",
+  get_logo_apply_batch:
+    "batchId (optional; default the active batch); waitSeconds (optional, 0–40).",
+  stop_logo_apply_batch: "batchId (required).",
+  update_actor_copy:
+    "apifyActorId (required); title (≤100), description (≤500), seoTitle (≤60), seoDescription (≤160), at least one; expectedCopy (optional conflict check).",
+  get_actor_analytics: "apifyActorId (required); month (optional YYYY-MM; default current month).",
+  submit_actor_category_feedback: "apifyActorId and details (10–2,000 characters) (required).",
+  list_actor_optimization_runs:
+    "page (default 1), limit (1–100, default 20), kind, and status; all optional.",
+  get_actor_optimization_summary:
+    "actorIds (required, 1–100 ActorConsole or Apify Actor IDs).",
+  update_store_watch: "watchId and alertsEnabled (required).",
+  add_actor_cost:
+    "actorId (ActorConsole or Apify Actor ID), source, and amountUsd (required); incurredAt, runId, and eventId (optional).",
+  delete_actor_cost: "costId and confirm=true (required).",
 };
 
 export const MCP_TOOL_GROUPS: ReadonlyArray<{ label: string; tools: readonly McpToolName[] }> = [
@@ -268,6 +315,9 @@ export const MCP_TOOL_GROUPS: ReadonlyArray<{ label: string; tools: readonly Mcp
     tools: [
       "list_actors",
       "get_actor",
+      "update_actor_copy",
+      "get_actor_analytics",
+      "submit_actor_category_feedback",
       "list_published_actors",
       "list_maintenance_actors",
       "list_deprecated_actors",
@@ -296,11 +346,21 @@ export const MCP_TOOL_GROUPS: ReadonlyArray<{ label: string; tools: readonly Mcp
       "apply_actor_changes",
       "get_actor_change_status",
       "recheck_optimization_result",
+      "list_actor_optimization_runs",
+      "get_actor_optimization_summary",
     ],
   },
   {
     label: "Logos",
-    tools: ["list_logo_recommendations", "apply_logo_recommendation", "dismiss_logo_recommendation"],
+    tools: [
+      "list_logo_recommendations",
+      "apply_logo_recommendation",
+      "dismiss_logo_recommendation",
+      "bulk_apply_logo_recommendations",
+      "bulk_dismiss_logo_recommendations",
+      "get_logo_apply_batch",
+      "stop_logo_apply_batch",
+    ],
   },
   {
     label: "Monitoring and history",
@@ -311,6 +371,7 @@ export const MCP_TOOL_GROUPS: ReadonlyArray<{ label: string; tools: readonly Mcp
       "list_store_watches",
       "add_store_watch",
       "remove_store_watch",
+      "update_store_watch",
       "get_actor_snapshots",
       "compare_actor_snapshots",
       "list_actor_runs",
@@ -339,6 +400,8 @@ export const MCP_TOOL_GROUPS: ReadonlyArray<{ label: string; tools: readonly Mcp
       "get_usage_history",
       "get_profitability",
       "list_actor_costs",
+      "add_actor_cost",
+      "delete_actor_cost",
       "get_earnings_estimate",
       "sync_financial_data",
       "get_background_job",
@@ -436,6 +499,18 @@ export const MCP_TOOL_CAPABILITIES: Partial<Record<McpToolName, McpCapability>> 
   remove_store_watch: "actors:write",
   sync_financial_data: "actors:sync",
   get_background_job: "actors:read",
+  bulk_apply_logo_recommendations: "actors:write",
+  bulk_dismiss_logo_recommendations: "actors:write",
+  get_logo_apply_batch: "actors:read",
+  stop_logo_apply_batch: "actors:write",
+  update_actor_copy: "actors:write",
+  get_actor_analytics: "actors:read",
+  submit_actor_category_feedback: "actors:write",
+  list_actor_optimization_runs: "actors:optimize",
+  get_actor_optimization_summary: "actors:optimize",
+  update_store_watch: "actors:write",
+  add_actor_cost: "usage:write",
+  delete_actor_cost: "usage:write",
 };
 
 /** Extra permissions enforced by the API in addition to the tool's primary group. */
@@ -549,6 +624,10 @@ const READ_ONLY_TOOLS: readonly McpToolName[] = [
   "get_earnings_estimate",
   "list_store_watches",
   "get_background_job",
+  "get_logo_apply_batch",
+  "get_actor_analytics",
+  "list_actor_optimization_runs",
+  "get_actor_optimization_summary",
 ];
 
 /** Tools that remove data or change a live Apify listing and cannot simply be repeated to undo. */
@@ -562,6 +641,9 @@ const DESTRUCTIVE_TOOLS: readonly McpToolName[] = [
   "remove_keyword_watch",
   "remove_store_watch",
   "remove_actors_from_publishing_schedule",
+  "bulk_apply_logo_recommendations",
+  "update_actor_copy",
+  "delete_actor_cost",
 ];
 
 /** Repeating the same call leaves the workspace in the same state. */
@@ -582,6 +664,11 @@ const IDEMPOTENT_WRITE_TOOLS: readonly McpToolName[] = [
   "add_store_watch",
   "remove_store_watch",
   "delete_publishing_schedule",
+  "bulk_dismiss_logo_recommendations",
+  "stop_logo_apply_batch",
+  "update_actor_copy",
+  "update_store_watch",
+  "delete_actor_cost",
 ];
 
 /** Tools that reach Apify or public Store data beyond the ActorConsole database. */
@@ -595,6 +682,10 @@ const OPEN_WORLD_TOOLS: readonly McpToolName[] = [
   "sync_financial_data",
   "get_actor_run",
   "recommend_pricing",
+  "bulk_apply_logo_recommendations",
+  "update_actor_copy",
+  "get_actor_analytics",
+  "submit_actor_category_feedback",
 ];
 
 export const MCP_TOOL_ANNOTATIONS: Record<McpToolName, McpToolAnnotation> = Object.fromEntries(

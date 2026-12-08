@@ -7,7 +7,10 @@ import { z } from "zod";
 import type { AppEnv } from "../app.js";
 import { businessProfileScope } from "../lib/business-profile.js";
 import { AppError } from "../middleware/error.js";
-import { requireInteractiveOrMcpCapability } from "../middleware/api-key-scope.js";
+import {
+  assertApiKeyActorScope,
+  requireInteractiveOrMcpCapability,
+} from "../middleware/api-key-scope.js";
 import { calculateProfitability, profitabilityRange } from "../lib/profitability.js";
 
 const identifier = z.string().trim().min(1).max(100);
@@ -168,6 +171,7 @@ intelligenceRoutes.post("/actors/:id/costs", async (c) => {
     c.req.param("id"),
     businessProfileScope(c.get("session")).businessProfileId,
   );
+  assertApiKeyActorScope(c.get("session"), actor.apifyActorId);
   const input = await body(c, costSchema);
   const item = await db.actorExternalCost.create({
     data: {
@@ -182,12 +186,17 @@ intelligenceRoutes.post("/actors/:id/costs", async (c) => {
   return c.json({ ok: true, data: item }, 201);
 });
 intelligenceRoutes.delete("/costs/:id", async (c) => {
-  const result = await db.actorExternalCost.deleteMany({
-    where: {
-      id: c.req.param("id"),
-      actor: { businessProfileId: businessProfileScope(c.get("session")).businessProfileId },
-    },
+  const where = {
+    id: c.req.param("id"),
+    actor: { businessProfileId: businessProfileScope(c.get("session")).businessProfileId },
+  };
+  const cost = await db.actorExternalCost.findFirst({
+    where,
+    select: { actor: { select: { apifyActorId: true } } },
   });
+  if (!cost) throw new AppError("NOT_FOUND", "Expense not found.", 404);
+  assertApiKeyActorScope(c.get("session"), cost.actor.apifyActorId);
+  const result = await db.actorExternalCost.deleteMany({ where });
   if (!result.count) throw new AppError("NOT_FOUND", "Expense not found.", 404);
   return c.json({ ok: true });
 });

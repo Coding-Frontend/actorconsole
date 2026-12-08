@@ -55,15 +55,34 @@ describe("workspace intelligence access", () => {
     );
   });
 
-  it("never exposes expense writes or legacy keys", async () => {
-    const mcp = intelligenceApp(key(["mcp", "usage:read", "actors:write"]));
-    expect((await mcp.request("/intelligence/actors/a1/costs", { method: "POST" })).status).toBe(
+  it("requires usage:write for expense writes", async () => {
+    const without = intelligenceApp(key(["mcp", "usage:read", "actors:write"]));
+    expect(
+      (await without.request("/intelligence/actors/a1/costs", { method: "POST" })).status,
+    ).toBe(403);
+    expect((await without.request("/intelligence/costs/c1", { method: "DELETE" })).status).toBe(
       403,
     );
-    expect((await mcp.request("/intelligence/costs/c1", { method: "DELETE" })).status).toBe(403);
+    const writer = intelligenceApp(key(["mcp", "usage:write"]));
+    expect((await writer.request("/intelligence/actors/a1/costs", { method: "POST" })).status).toBe(
+      200,
+    );
+    expect((await writer.request("/intelligence/costs/c1", { method: "DELETE" })).status).toBe(200);
+  });
+
+  it("keeps other intelligence writes and legacy keys interactive-only", async () => {
+    const writer = intelligenceApp(key(["mcp", "usage:write"]));
+    expect((await writer.request("/intelligence/costs", { method: "POST" })).status).toBe(403);
     expect((await intelligenceApp(key(["read", "write"])).request("/intelligence/costs")).status).toBe(
       403,
     );
+    expect(
+      (
+        await intelligenceApp(key(["read", "write"])).request("/intelligence/actors/a1/costs", {
+          method: "POST",
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 

@@ -197,4 +197,91 @@ export function registerActorTools(server: McpServer) {
       }
     },
   );
+  server.tool(
+    "update_actor_copy",
+    "Set an Actor's title, description, SEO title, or SEO description on Apify to the exact text given (no AI rewrite). This changes the live Store listing; get explicit approval first. Pass expectedCopy (the values you last read) to fail with a conflict instead of overwriting someone else's edit. Needs the AI copy plan feature.",
+    {
+      apifyActorId: z.string().min(1),
+      title: z.string().min(1).max(100).optional(),
+      description: z.string().min(1).max(500).optional(),
+      seoTitle: z.string().min(1).max(60).optional(),
+      seoDescription: z.string().min(1).max(160).optional(),
+      expectedCopy: z
+        .object({
+          title: z.string().nullable(),
+          description: z.string().nullable(),
+          seoTitle: z.string().nullable(),
+          seoDescription: z.string().nullable(),
+        })
+        .optional(),
+    },
+    async ({ apifyActorId, expectedCopy, ...copy }) => {
+      const fields = Object.fromEntries(
+        Object.entries(copy).filter(([, value]) => value !== undefined),
+      );
+      if (Object.keys(fields).length === 0) {
+        return errorResult(
+          "Failed to update Actor copy: give at least one of title, description, seoTitle, or seoDescription.",
+        );
+      }
+      try {
+        return jsonResult(
+          await actorConsoleApi(`/actors/${encodeURIComponent(apifyActorId)}/copy`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ ...fields, ...(expectedCopy ? { expectedCopy } : {}) }),
+          }),
+        );
+      } catch (error) {
+        return errorResult("Failed to update Actor copy", error);
+      }
+    },
+  );
+
+  server.tool(
+    "get_actor_analytics",
+    "Read one Actor's Store analytics for a month, live from Apify (defaults to the current month).",
+    {
+      apifyActorId: z.string().min(1),
+      month: z
+        .string()
+        .regex(/^\d{4}-\d{2}$/, "Use YYYY-MM")
+        .optional(),
+    },
+    async ({ apifyActorId, month }) => {
+      try {
+        const query = month ? `?month=${month}-01` : "";
+        return jsonResult(
+          await actorConsoleApi(`/actors/${encodeURIComponent(apifyActorId)}/analytics${query}`),
+        );
+      } catch (error) {
+        return errorResult("Failed to get Actor analytics", error);
+      }
+    },
+  );
+
+  server.tool(
+    "submit_actor_category_feedback",
+    "Send Apify a correction request about the Store categories it assigned to an Actor. Apify reviews it; categories do not change immediately.",
+    {
+      apifyActorId: z.string().min(1),
+      details: z.string().trim().min(10).max(2_000),
+    },
+    async ({ apifyActorId, details }) => {
+      try {
+        return jsonResult(
+          await actorConsoleApi(
+            `/actors/${encodeURIComponent(apifyActorId)}/categories/feedback`,
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ details }),
+            },
+          ),
+        );
+      } catch (error) {
+        return errorResult("Failed to submit category feedback", error);
+      }
+    },
+  );
 }

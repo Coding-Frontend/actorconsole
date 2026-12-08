@@ -121,6 +121,7 @@ ActorConsole API before it reaches discovery, resources, prompts, or tools.
 | `actors:write`                                            | Apply explicitly approved Actor changes and status updates              |
 | `notifications:read` / `notifications:write`              | Read or acknowledge notifications                                       |
 | `usage:read`                                              | Day/month, absolute/cumulative usage, performance, revenue, and history |
+| `usage:write`                                             | Record or delete external expenses used in profitability                |
 | `pricing:read` / `pricing:write`                          | Inspect recommendations/history or apply pricing                        |
 | `publishing:read` / `publishing:write` / `publishing:run` | Inspect, edit, or execute publishing queues                             |
 
@@ -133,33 +134,42 @@ The server exposes these tool families:
 
 - **Workspace:** `get_workspace`, `get_mcp_capabilities`, `get_mcp_usage`.
 - **Actors:** `list_actors` (status, search, readiness, `page`, and `fields` to
-  trim large listings), `get_actor`, `sync_actors`. `list_published_actors`,
+  trim large listings), `get_actor`, `sync_actors`, `update_actor_copy` (exact
+  title, description, and SEO text; no AI rewrite), `get_actor_analytics`
+  (monthly Store analytics from Apify), `submit_actor_category_feedback`.
+  `list_published_actors`,
   `list_maintenance_actors`, `list_deprecated_actors`, `list_unpublished_actors`,
   and `list_publish_ready_actors` still work but are deprecated in favor of
   `list_actors` with `status`.
 - **Notifications:** `list_notifications`, `get_unread_notification_count`,
   `mark_notification_read`, `mark_all_notifications_read`.
 - **Optimization:** `create_actor_optimization_run`, `get_actor_optimization_run`,
-  `recheck_optimization_result`, `apply_actor_changes`. Deprecated aliases:
+  `recheck_optimization_result`, `apply_actor_changes`,
+  `list_actor_optimization_runs`, `get_actor_optimization_summary`. Deprecated aliases:
   `analyze_actor`, `rewrite_actor_title_description`, `rewrite_actor_listing`
   (use `create_actor_optimization_run` with `kind`), and `get_actor_change_status`
   (use `get_actor_optimization_run`).
-- **Logos:** `list_logo_recommendations`, `apply_logo_recommendation`,
-  `dismiss_logo_recommendation`.
+- **Logos:** `list_logo_recommendations` (search, website, and missing-picture
+  filters), `apply_logo_recommendation`, `dismiss_logo_recommendation`,
+  `bulk_apply_logo_recommendations` (queues a background batch),
+  `bulk_dismiss_logo_recommendations`, `get_logo_apply_batch` (can wait up to
+  40 seconds), `stop_logo_apply_batch`.
 - **Pricing:** `get_pricing` (with `includeHistory`), `set_pricing`,
   `recommend_pricing`. `get_pricing_history` is deprecated.
 - **Monitoring and history:** `list_keyword_watches`, `add_keyword_watch`,
   `remove_keyword_watch`, `list_store_watches`, `add_store_watch`,
-  `remove_store_watch`, `get_actor_snapshots`, `compare_actor_snapshots`,
+  `remove_store_watch`, `update_store_watch`, `get_actor_snapshots`, `compare_actor_snapshots`,
   `list_actor_runs`, `get_actor_run`.
 - **Store research:** `search_actors`, `keyword_competitors`.
 - **Usage and revenue:** `get_usage_costs`, `get_actor_performance`,
   `get_actor_revenue`, `get_workspace_usage`, `get_workspace_revenue`,
   `get_usage_history`, `get_profitability`, `list_actor_costs`,
+  `add_actor_cost`, `delete_actor_cost` (requires `confirm: true`),
   `get_earnings_estimate`. Actor revenue supports day/month granularity and
   absolute/cumulative modes over a 1–180 day window. Profitability, expenses,
   and earnings estimates need `usage:read` and a credential without an Actor
-  allowlist. Expenses can be read but not recorded through MCP.
+  allowlist. Recording or deleting expenses needs `usage:write`; Actor-restricted
+  credentials can do this only for Actors in their allowlist.
 - **Jobs:** `sync_financial_data` refreshes usage, costs, or revenue and
   `get_background_job` reads (or waits up to 40 seconds for) any queued sync,
   refresh, or publishing job.
@@ -173,7 +183,7 @@ The server exposes these tool families:
   `requeue_publishing_actor`, `delete_publishing_schedule` (requires
   `confirm: true`).
 
-All **69 tools** are included in the npm distribution. Exact inputs, capabilities,
+All **81 tools** are included in the npm distribution. Exact inputs, capabilities,
 limits, and behavior are documented at
 [Available MCP Tools](http://localhost:8080/docs/mcp-tools).
 
@@ -312,7 +322,7 @@ npm run test:package
 ```
 
 This builds and packs the release, installs it in a temporary project with only
-public runtime dependencies, and checks all 69 tools, resources, prompts, stdio,
+public runtime dependencies, and checks all 81 tools, resources, prompts, stdio,
 HTTP, audit metadata, CLI startup, and revoked credentials against a local test
 API. It preserves the tested tarball at
 `../../.cache/npm-release/actorconsole-mcp-0.2.2.tgz`.

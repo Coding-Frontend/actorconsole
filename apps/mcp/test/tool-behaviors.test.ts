@@ -183,4 +183,69 @@ describe("MCP tool behavior", () => {
     });
     expect(result.structuredContent).toMatchObject({ state: "completed", finished: true });
   });
+
+  it("reads the active logo batch when no batch id is given", async () => {
+    const result = await client.callTool({ name: "get_logo_apply_batch", arguments: {} });
+    expect(requests.at(-1)?.path).toBe("/actors/logo-recommendations/batches/active");
+    expect(result.structuredContent).toMatchObject({ batch: null, finished: null });
+  });
+
+  it("waits for a running logo batch to finish", async () => {
+    vi.useFakeTimers();
+    try {
+      let reads = 0;
+      respond = (path) =>
+        path === "/actors/logo-recommendations/batches/batch-1"
+          ? {
+              status: 200,
+              body: {
+                ok: true,
+                data: { id: "batch-1", status: ++reads < 2 ? "RUNNING" : "COMPLETED" },
+              },
+            }
+          : { status: 200, body: { ok: true, data: apiFixture(path) } };
+      const pending = client.callTool({
+        name: "get_logo_apply_batch",
+        arguments: { batchId: "batch-1", waitSeconds: 10 },
+      });
+      await vi.advanceTimersByTimeAsync(2_000);
+      const result = await pending;
+      expect(result.structuredContent).toMatchObject({
+        batch: { status: "COMPLETED" },
+        finished: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses an Actor copy update with no fields", async () => {
+    const result = await client.callTool({
+      name: "update_actor_copy",
+      arguments: { apifyActorId: "owner~actor" },
+    });
+    expect(result.isError).toBe(true);
+    expect(requests.some((request) => request.method === "PUT")).toBe(false);
+  });
+
+  it("refuses to delete an expense without confirmation", async () => {
+    const result = await client.callTool({
+      name: "delete_actor_cost",
+      arguments: { costId: "cost-1", confirm: false },
+    });
+    expect(result.isError).toBe(true);
+    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+  });
+
+  it("records an expense against the resolved ActorConsole ID", async () => {
+    await client.callTool({
+      name: "add_actor_cost",
+      arguments: { actorId: "owner~actor", source: "Proxy bill", amountUsd: 4 },
+    });
+    expect(requests.at(-1)).toMatchObject({
+      path: "/intelligence/actors/actor-internal/costs",
+      method: "POST",
+      body: { source: "Proxy bill", amountUsd: 4 },
+    });
+  });
 });

@@ -297,6 +297,10 @@ function inferMcpPermission(path: string, method: string): string | null {
     return read ? "publishing:read" : path.endsWith("/run") ? "publishing:run" : "publishing:write";
   }
   if (path.startsWith("/keywords")) return "actors:read";
+  if (path.startsWith("/intelligence")) {
+    if (path.startsWith("/intelligence/watches")) return read ? "actors:read" : "actors:write";
+    return read ? "usage:read" : "usage:write";
+  }
   if (path.startsWith("/actors")) {
     if (path === "/actors/sync") return "actors:sync";
     if (
