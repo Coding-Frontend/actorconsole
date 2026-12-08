@@ -13,6 +13,7 @@ vi.mock("@/components/charts/chart-system", () => ({
   ChartFrame: () => <div>Daily earnings chart</div>,
 }));
 import { DefaultDashboard } from "./default-dashboard";
+import { EarningsControls } from "./earnings-controls";
 
 const values = { revenueUsd: 50, usageCostUsd: 10, earningsUsd: 40, runs: 4 };
 const payload: DefaultDashboardPayload = {
@@ -60,7 +61,6 @@ describe("Default dashboard", () => {
   });
   it("renders combined metrics, daily history, and missing workspace data", () => {
     render(<DefaultDashboard payload={payload} />);
-    expect(screen.getByText("Earnings, usage, and revenue across your 2 workspaces.")).toBeTruthy();
     expect(screen.getByText("2026-10-07")).toBeTruthy();
     expect(screen.getByText("Incomplete data")).toBeTruthy();
     expect(screen.getAllByText("—")).toHaveLength(4);
@@ -68,13 +68,13 @@ describe("Default dashboard", () => {
     expect(screen.getAllByText("$40.00")).toHaveLength(3);
   });
   it("applies a date range through the Default URL", () => {
-    render(<DefaultDashboard payload={payload} />);
+    render(<EarningsControls from={payload.from} to={payload.to} />);
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(push).toHaveBeenCalledWith("/dashboard/default?from=2026-10-01&to=2026-10-08");
   });
   it("rejects a reversed date range without navigation", () => {
-    render(<DefaultDashboard payload={payload} />);
+    render(<EarningsControls from={payload.from} to={payload.to} />);
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-09" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(screen.getByRole("alert").textContent).toContain("1 to 370 days");

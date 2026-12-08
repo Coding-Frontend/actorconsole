@@ -1,59 +1,27 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
-import { ChartJsChart } from "@/components/charts/chartjs-chart";
-import {
-  DEFAULT_DASHBOARD_PATH,
-  type DefaultDashboardPayload,
-} from "@actorconsole/shared/default-dashboard";
-import { ChartFrame, type ChartSeriesDefinition } from "@/components/charts/chart-system";
-import { DashboardPageHeader } from "@/components/dashboard/dashboard-workbench";
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import type { DefaultDashboardPayload } from "@actorconsole/shared/default-dashboard";
 import { WORKSPACE_CHANGED_EVENT } from "@/components/dashboard/onboarding-gate";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { API_BASE_URL } from "@/lib/api-base";
 import { navigateInApp } from "@/lib/client-navigation";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const amount = (value: number | null) => (value === null ? "—" : money.format(value));
-const shortDate = (value: string) =>
-  new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-const series: ChartSeriesDefinition[] = [
-  {
-    key: "revenueUsd",
-    label: "Revenue",
-    color: "var(--color-signal-blue)",
-    format: { unit: "currency" },
-  },
-  {
-    key: "usageCostUsd",
-    label: "Usage cost",
-    color: "var(--color-signal-orange)",
-    format: { unit: "currency" },
-  },
-  {
-    key: "earningsUsd",
-    label: "Total earnings",
-    color: "hsl(var(--success))",
-    format: { unit: "currency" },
-  },
-];
+
+const EarningsChart = dynamic(() => import("./earnings-chart"), {
+  ssr: false,
+  loading: () => <Skeleton className="h-80 w-full" />,
+});
 
 export function DefaultDashboard({ payload }: { payload: DefaultDashboardPayload }) {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pendingWorkspace, setPendingWorkspace] = useState<string | null>(null);
-  const hasHistory = payload.daily.some(
-    (row) => row.revenueUsd !== null || row.usageCostUsd !== null,
-  );
   const metrics = [
     {
       label: "Total earnings",
@@ -77,20 +45,6 @@ export function DefaultDashboard({ payload }: { payload: DefaultDashboardPayload
     },
   ];
 
-  function changeRange(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const from = String(data.get("from"));
-    const to = String(data.get("to"));
-    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
-    if (!Number.isFinite(days) || days < 0 || days >= 370) {
-      setError("Choose a date range of 1 to 370 days.");
-      return;
-    }
-    setError(null);
-    router.push(`${DEFAULT_DASHBOARD_PATH}?${new URLSearchParams({ from, to })}`);
-  }
-
   async function openWorkspace(id: string) {
     if (pendingWorkspace) return;
     setPendingWorkspace(id);
@@ -112,46 +66,6 @@ export function DefaultDashboard({ payload }: { payload: DefaultDashboardPayload
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader
-        context="All workspaces"
-        title="Earnings overview"
-        description={`Earnings, usage, and revenue across your ${payload.workspaces.length} workspaces.`}
-        primaryAction={
-          <Button variant="outline" size="sm" onClick={() => router.refresh()}>
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </Button>
-        }
-      />
-      <form
-        key={`${payload.from}:${payload.to}`}
-        onSubmit={changeRange}
-        className="flex flex-wrap items-end gap-3"
-      >
-        <label htmlFor="default-earnings-from" className="grid gap-1.5 text-xs font-medium">
-          From
-          <Input
-            id="default-earnings-from"
-            type="date"
-            name="from"
-            defaultValue={payload.from}
-            required
-          />
-        </label>
-        <label htmlFor="default-earnings-to" className="grid gap-1.5 text-xs font-medium">
-          To
-          <Input
-            id="default-earnings-to"
-            type="date"
-            name="to"
-            defaultValue={payload.to}
-            required
-          />
-        </label>
-        <Button type="submit" variant="outline">
-          Apply
-        </Button>
-        <span className="pb-2 text-xs text-muted-foreground">USD · Daily reporting in UTC</span>
-      </form>
       {error && <Alert tone="danger">{error}</Alert>}
       {payload.partial && (
         <Alert tone="warning">
@@ -159,7 +73,7 @@ export function DefaultDashboard({ payload }: { payload: DefaultDashboardPayload
           values appear as —. Open a workspace to sync its reporting.
         </Alert>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-dashboard-data="earnings" data-workspace-count={payload.workspaces.length} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
           <Card key={metric.label}>
             <CardContent className="p-4 sm:p-5">
@@ -172,34 +86,8 @@ export function DefaultDashboard({ payload }: { payload: DefaultDashboardPayload
           </Card>
         ))}
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Daily earnings</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ChartFrame
-            ariaLabel="Earnings across all workspaces"
-            series={series}
-            status={hasHistory ? "ready" : "empty"}
-            statusMessage="No financial history is available yet. Open a workspace and sync its reporting."
-            options={{ allowDataLabels: false }}
-          >
-            {(state) => (
-              <ChartJsChart
-                ariaLabel="Earnings across all workspaces"
-                data={payload.daily}
-                xKey="date"
-                series={series}
-                state={state}
-                height={280}
-                xLabelFormatter={shortDate}
-                yAxis={{ formatValue: (value) => money.format(value) }}
-              />
-            )}
-          </ChartFrame>
-        </CardContent>
-      </Card>
-      <Card>
+      <EarningsChart daily={payload.daily} />
+      <Card className="[contain-intrinsic-size:auto_360px] [content-visibility:auto]">
         <CardHeader>
           <CardTitle>Workspace earnings</CardTitle>
         </CardHeader>
@@ -268,7 +156,7 @@ export function DefaultDashboard({ payload }: { payload: DefaultDashboardPayload
           </table>
         </CardContent>
       </Card>
-      <Card>
+      <Card className="[contain-intrinsic-size:auto_520px] [content-visibility:auto]">
         <CardHeader>
           <CardTitle>Earnings by day</CardTitle>
           <p className="text-xs text-muted-foreground">
