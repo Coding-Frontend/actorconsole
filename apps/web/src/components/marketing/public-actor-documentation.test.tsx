@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicActorDocumentation } from "./public-actor-documentation";
 
@@ -64,40 +64,76 @@ describe("PublicActorDocumentation", () => {
     expect(screen.queryByText(/Unexpected end of JSON input/i)).toBeNull();
   });
 
-  it("opens the published dataset JSON first and keeps the Actor output links available", async () => {
+  it("opens the dataset field table first and keeps both JSON definitions available", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({
       ...documentation,
       outputSchema: { properties: { dataset: { template: "{{links.apiDefaultDatasetUrl}}/items" } } },
       datasetItemSchema: {
         type: "object",
-        properties: { jobId: { type: "string" } },
+        properties: {
+          jobId: { type: "string" },
+          skills: { type: "array", items: { type: "string" } },
+        },
         required: ["jobId"],
       },
     }));
 
     renderDocumentation("output");
 
-    expect(await screen.findByRole("region", { name: "Dataset item schema" })).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Fields" }), { key: "Enter" });
-    expect(screen.getByText("jobId")).toBeTruthy();
-    expect(screen.getByText("Required")).toBeTruthy();
+    const fields = within(await screen.findByRole("table", { name: "Output schema fields" }));
+    expect(fields.getByText("jobId")).toBeTruthy();
+    expect(fields.getByText("Required")).toBeTruthy();
+    expect(fields.getByText("Optional")).toBeTruthy();
+    expect(fields.getAllByText("string[]").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("region", { name: "Dataset item schema" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "JSON" }), { key: "Enter" });
+    expect(screen.getByRole("region", { name: "Dataset item schema" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("tab", { name: "Actor output" }), { key: "Enter" });
     expect(screen.getByRole("region", { name: "Actor output schema" })).toBeTruthy();
   });
 
+  it("opens the input field table first and lets the user switch to JSON", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      ...documentation,
+      inputSchema: {
+        properties: {
+          keywords: { type: "string", title: "Job keywords", description: "Enter <strong>search terms</strong>." },
+        },
+        required: ["keywords"],
+      },
+    }));
+
+    renderDocumentation("input");
+
+    const fields = within(await screen.findByRole("table", { name: "Input schema fields" }));
+    expect(fields.getByText("keywords")).toBeTruthy();
+    expect(fields.getByText("Job keywords")).toBeTruthy();
+    expect(fields.getByText("search terms").tagName).toBe("STRONG");
+    expect(fields.getByText("Required")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Input schema" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "JSON" }), { key: "Enter" });
+    expect(screen.getByRole("region", { name: "Input schema" })).toBeTruthy();
+  });
+
   it.each([undefined, {}])(
-    "shows the Actor output schema when the dataset schema is missing or empty (%j)",
+    "shows the output link table when the dataset schema is missing or empty (%j)",
     async (datasetItemSchema) => {
       vi.mocked(fetch).mockResolvedValueOnce(Response.json({
         ...documentation,
         datasetItemSchema,
-        outputSchema: { actorOutputSchemaVersion: 1, properties: {} },
+        outputSchema: {
+          actorOutputSchemaVersion: 1,
+          properties: { results: { template: "{{links.apiDefaultDatasetUrl}}/items" } },
+        },
       }));
 
       renderDocumentation("output");
 
-      expect(await screen.findByRole("region", { name: "Actor output schema" })).toBeTruthy();
-      expect(screen.queryByRole("tablist", { name: "Output schema views" })).toBeNull();
+      const fields = within(await screen.findByRole("table", { name: "Actor output links" }));
+      expect(fields.getByText("results")).toBeTruthy();
+      expect(fields.getByText("{{links.apiDefaultDatasetUrl}}/items")).toBeTruthy();
+      fireEvent.keyDown(screen.getByRole("tab", { name: "JSON" }), { key: "Enter" });
+      expect(screen.getByRole("region", { name: "Actor output schema" })).toBeTruthy();
     },
   );
 });

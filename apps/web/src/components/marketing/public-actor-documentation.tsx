@@ -14,8 +14,7 @@ import {
   Star,
 } from "lucide-react";
 import { ApifyMarkdown } from "@/components/marketing/apify-markdown";
-import { OutputSchemaView } from "@/components/marketing/output-schema-view";
-import { SchemaCodeView } from "@/components/marketing/schema-code-view";
+import { ActorSchemaView } from "@/components/marketing/actor-schema-view";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -239,16 +238,17 @@ export function PublicActorDocumentation({
         )}
       </TabsContent>
       <TabsContent value="input">
-        {docs.inputSchema && typeof docs.inputSchema === "object" ? (
-          <SchemaCodeView schema={docs.inputSchema} label="Input schema" />
-        ) : (
-          <Unavailable label="input schema" />
-        )}
+        <ActorSchemaView
+          schema={docs.inputSchema}
+          label="Input schema"
+          fallback={<Unavailable label="input schema" />}
+        />
       </TabsContent>
       <TabsContent value="output">
-        <OutputSchemaView
+        <ActorSchemaView
+          schema={docs.outputSchema}
           datasetItemSchema={docs.datasetItemSchema}
-          outputSchema={docs.outputSchema}
+          label="Output schema"
           fallback={<Unavailable label="output schema" />}
         />
       </TabsContent>
