@@ -224,6 +224,8 @@ connectionDialog.addEventListener("click", (event) => {
   if (event.target === connectionDialog) connectionDialog.close();
 });
 connectionDialog.addEventListener("close", () => {
+  // The close event is queued. A handoff can reopen the dialog before it runs.
+  if (connectionDialog.open) return;
   selectedWorkspaceId = null;
   boxSelectedAccountId = null;
   boxStep = "workspaces";
