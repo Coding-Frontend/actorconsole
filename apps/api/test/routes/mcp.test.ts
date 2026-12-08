@@ -1,3 +1,4 @@
+import { MCP_SERVER_VERSION } from "@actorconsole/shared";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { onErrorHandler } from "../../src/middleware/error.js";
@@ -73,7 +74,10 @@ describe("MCP capability routes", () => {
       "actorconsole://workspace",
       "actorconsole://actors",
       "actorconsole://actors/{actorId}",
+      "actorconsole://actors/{actorId}/snapshots",
+      "actorconsole://actors/{actorId}/runs",
     ]);
+    expect(data.version).toBe(MCP_SERVER_VERSION);
   });
 
   it("requires both publishing and Actor write permissions for Store status changes", async () => {

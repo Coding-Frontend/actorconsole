@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { actorConsoleApi } from "../lib/actorconsole-api.js";
 import { errorResult, jsonResult } from "../lib/respond.js";
+import { resolveInternalActorId, resolveInternalActorIds } from "../lib/actor-ids.js";
 
 const scheduleFields = {
   name: z.string().trim().min(1).max(100),
@@ -9,7 +10,9 @@ const scheduleFields = {
     .array(z.string().min(1))
     .min(1)
     .max(10_000)
-    .describe("ActorConsole internal Actor IDs from list_actors items[].id"),
+    .describe(
+      "ActorConsole Actor IDs from list_actors items[].id; username~name Apify IDs are also accepted",
+    ),
   cronExpr: z.string().trim().min(9).max(100).default("0 2 * * *"),
   dailyLimit: z.number().int().min(1).max(100).default(5),
   enabled: z.boolean().default(false),
@@ -50,11 +53,11 @@ export function registerPublishingTools(server: McpServer) {
               "content-type": "application/json",
               "idempotency-key": idempotencyKey,
             },
-            body: JSON.stringify({ actorIds, ...change }),
+            body: JSON.stringify({ actorIds: await resolveInternalActorIds(actorIds), ...change }),
           }),
         );
       } catch (error) {
-        return errorResult("Failed to change Actor Store status", String(error));
+        return errorResult("Failed to change Actor Store status", error);
       }
     },
   );
@@ -70,7 +73,7 @@ export function registerPublishingTools(server: McpServer) {
       try {
         return jsonResult(await publishingApi(`/status-operations?page=${page}&limit=${limit}`));
       } catch (error) {
-        return errorResult("Failed to list Actor status operations", String(error));
+        return errorResult("Failed to list Actor status operations", error);
       }
     },
   );
@@ -85,7 +88,7 @@ export function registerPublishingTools(server: McpServer) {
           await publishingApi(`/status-operations/${encodeURIComponent(operationId)}`),
         );
       } catch (error) {
-        return errorResult("Failed to get Actor status operation", String(error));
+        return errorResult("Failed to get Actor status operation", error);
       }
     },
   );
@@ -98,7 +101,7 @@ export function registerPublishingTools(server: McpServer) {
       try {
         return jsonResult(await publishingApi("/schedules"));
       } catch (error) {
-        return errorResult("Failed to list publishing schedules", String(error));
+        return errorResult("Failed to list publishing schedules", error);
       }
     },
   );
@@ -111,7 +114,7 @@ export function registerPublishingTools(server: McpServer) {
       try {
         return jsonResult(await publishingApi(`/schedules/${encodeURIComponent(scheduleId)}`));
       } catch (error) {
-        return errorResult("Failed to get publishing schedule", String(error));
+        return errorResult("Failed to get publishing schedule", error);
       }
     },
   );
@@ -129,11 +132,11 @@ export function registerPublishingTools(server: McpServer) {
               "content-type": "application/json",
               "idempotency-key": input.idempotencyKey,
             },
-            body: JSON.stringify(input),
+            body: JSON.stringify({ ...input, actorIds: await resolveInternalActorIds(input.actorIds) }),
           }),
         );
       } catch (error) {
-        return errorResult("Failed to create publishing schedule", String(error));
+        return errorResult("Failed to create publishing schedule", error);
       }
     },
   );
@@ -159,11 +162,15 @@ export function registerPublishingTools(server: McpServer) {
               "content-type": "application/json",
               "idempotency-key": idempotencyKey,
             },
-            body: JSON.stringify(changes),
+            body: JSON.stringify(
+            changes.actorIds
+              ? { ...changes, actorIds: await resolveInternalActorIds(changes.actorIds) }
+              : changes,
+          ),
           }),
         );
       } catch (error) {
-        return errorResult("Failed to update publishing schedule", String(error));
+        return errorResult("Failed to update publishing schedule", error);
       }
     },
   );
@@ -188,12 +195,12 @@ export function registerPublishingTools(server: McpServer) {
                   "content-type": "application/json",
                   "idempotency-key": idempotencyKey,
                 },
-                body: JSON.stringify({ actorIds }),
+                body: JSON.stringify({ actorIds: await resolveInternalActorIds(actorIds) }),
               },
             ),
           );
         } catch (error) {
-          return errorResult(`Failed to ${operation} publishing schedule Actors`, String(error));
+          return errorResult(`Failed to ${operation} publishing schedule Actors`, error);
         }
       },
     );
@@ -213,7 +220,7 @@ export function registerPublishingTools(server: McpServer) {
             }),
           );
         } catch (error) {
-          return errorResult(`Failed to ${operation} publishing schedule`, String(error));
+          return errorResult(`Failed to ${operation} publishing schedule`, error);
         }
       },
     );
@@ -232,7 +239,7 @@ export function registerPublishingTools(server: McpServer) {
           }),
         );
       } catch (error) {
-        return errorResult("Failed to run publishing schedule", String(error));
+        return errorResult("Failed to run publishing schedule", error);
       }
     },
   );
@@ -245,7 +252,7 @@ export function registerPublishingTools(server: McpServer) {
       try {
         return jsonResult(await publishingApi(`/schedules/${encodeURIComponent(scheduleId)}/runs`));
       } catch (error) {
-        return errorResult("Failed to list publishing runs", String(error));
+        return errorResult("Failed to list publishing runs", error);
       }
     },
   );
@@ -262,7 +269,24 @@ export function registerPublishingTools(server: McpServer) {
           ),
         );
       } catch (error) {
-        return errorResult("Failed to get publishing run", String(error));
+        return errorResult("Failed to get publishing run", error);
+      }
+    },
+  );
+
+  server.tool(
+    "delete_publishing_schedule",
+    "Permanently delete a publishing schedule and its Actor queue. Run history goes with it. Requires confirm=true; pause_publishing_schedule is the reversible alternative.",
+    { scheduleId: z.string().min(1), confirm: z.literal(true) },
+    async ({ scheduleId }) => {
+      try {
+        return jsonResult(
+          await publishingApi(`/schedules/${encodeURIComponent(scheduleId)}`, {
+            method: "DELETE",
+          }),
+        );
+      } catch (error) {
+        return errorResult("Failed to delete publishing schedule", error);
       }
     },
   );
@@ -275,19 +299,21 @@ export function registerPublishingTools(server: McpServer) {
       actorId: z
         .string()
         .min(1)
-        .describe("ActorConsole internal Actor ID from a schedule's Actor queue"),
+        .describe(
+          "ActorConsole Actor ID from a schedule's Actor queue; a username~name Apify ID is also accepted",
+        ),
       idempotencyKey: z.string().min(8).max(191),
     },
     async ({ scheduleId, actorId, idempotencyKey }) => {
       try {
         return jsonResult(
           await publishingApi(
-            `/schedules/${encodeURIComponent(scheduleId)}/actors/${encodeURIComponent(actorId)}/retry`,
+            `/schedules/${encodeURIComponent(scheduleId)}/actors/${encodeURIComponent(await resolveInternalActorId(actorId))}/retry`,
             { method: "POST", headers: { "idempotency-key": idempotencyKey } },
           ),
         );
       } catch (error) {
-        return errorResult("Failed to requeue publishing Actor", String(error));
+        return errorResult("Failed to requeue publishing Actor", error);
       }
     },
   );

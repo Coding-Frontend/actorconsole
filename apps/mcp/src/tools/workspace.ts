@@ -46,7 +46,7 @@ export function registerWorkspaceTools(server: McpServer) {
         const result = await actorConsoleApi<WorkspaceResponse>("/mcp/workspace");
         return jsonResult(result);
       } catch (error) {
-        return errorResult("Failed to get workspace", String(error));
+        return errorResult("Failed to get workspace", error);
       }
     },
   );
@@ -67,7 +67,7 @@ export function registerWorkspaceTools(server: McpServer) {
           prompts: info.prompts,
         });
       } catch (error) {
-        return errorResult("Failed to get MCP capabilities", String(error));
+        return errorResult("Failed to get MCP capabilities", error);
       }
     },
   );
@@ -80,7 +80,7 @@ export function registerWorkspaceTools(server: McpServer) {
       try {
         return jsonResult(await actorConsoleApi(`/mcp/usage?days=${days}`));
       } catch (error) {
-        return errorResult("Failed to get MCP usage", String(error));
+        return errorResult("Failed to get MCP usage", error);
       }
     },
   );

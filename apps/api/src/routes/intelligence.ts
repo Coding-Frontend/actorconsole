@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { AppEnv } from "../app.js";
 import { businessProfileScope } from "../lib/business-profile.js";
 import { AppError } from "../middleware/error.js";
-import { requireInteractiveSession } from "../middleware/auth.js";
+import { requireInteractiveOrMcpCapability } from "../middleware/api-key-scope.js";
 import { calculateProfitability, profitabilityRange } from "../lib/profitability.js";
 
 const identifier = z.string().trim().min(1).max(100);
@@ -39,8 +39,8 @@ async function body<S extends z.ZodTypeAny>(
 }
 export const intelligenceRoutes = new Hono<AppEnv>();
 intelligenceRoutes.use("*", bodyLimit({ maxSize: 65536 }));
-// Workspace intelligence is only available to interactive workspace sessions.
-intelligenceRoutes.use("*", requireInteractiveSession());
+// Interactive sessions and capability-scoped MCP credentials only; see the guard for the exact rules.
+intelligenceRoutes.use("*", requireInteractiveOrMcpCapability());
 
 async function ownedActor(actorId: string, businessProfileId: string) {
   const actor = await db.actor.findFirst({

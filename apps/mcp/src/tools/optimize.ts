@@ -41,7 +41,7 @@ function registerRewriteTool(
         note: "This creates reviewable proposals only. Use get_actor_optimization_run before apply_actor_changes.",
       });
     } catch (error) {
-      return errorResult(`Failed to ${name.replaceAll("_", " ")}`, String(error));
+      return errorResult(`Failed to ${name.replaceAll("_", " ")}`, error);
     }
   });
 }
@@ -49,7 +49,7 @@ function registerRewriteTool(
 export function registerOptimizeTools(server: McpServer) {
   server.tool(
     "analyze_actor",
-    "Analyze an Actor listing and create reviewable improvement proposals without applying changes.",
+    "Deprecated: use create_actor_optimization_run with kind=GENERATE_IMPROVEMENTS. Analyze an Actor listing and create reviewable improvement proposals without applying changes.",
     { apifyActorId: z.string().min(1) },
     async ({ apifyActorId }) => {
       try {
@@ -61,7 +61,7 @@ export function registerOptimizeTools(server: McpServer) {
           }),
         );
       } catch (error) {
-        return errorResult("Failed to analyze actor", String(error));
+        return errorResult("Failed to analyze actor", error);
       }
     },
   );
@@ -69,14 +69,14 @@ export function registerOptimizeTools(server: McpServer) {
   registerRewriteTool(
     server,
     "rewrite_actor_title_description",
-    "Create reviewable title and description proposals for an Actor.",
+    "Deprecated: use create_actor_optimization_run with kind=REWRITE_COPY and fields title, description. Create reviewable title and description proposals for an Actor.",
     "REWRITE_COPY",
     ["title", "description"],
   );
   registerRewriteTool(
     server,
     "rewrite_actor_listing",
-    "Create reviewable title and description proposals for an Actor.",
+    "Deprecated: use create_actor_optimization_run with kind=GENERATE_IMPROVEMENTS and fields title, description. Create reviewable title and description proposals for an Actor.",
     "GENERATE_IMPROVEMENTS",
     ["title", "description"],
   );
@@ -92,7 +92,7 @@ export function registerOptimizeTools(server: McpServer) {
       try {
         return jsonResult(await createOptimizationRun(input));
       } catch (error) {
-        return errorResult("Failed to create actor optimization run", String(error));
+        return errorResult("Failed to create actor optimization run", error);
       }
     },
   );
@@ -107,7 +107,7 @@ export function registerOptimizeTools(server: McpServer) {
           await actorConsoleApi(`/actors/optimization/runs/${encodeURIComponent(runId)}`),
         );
       } catch (error) {
-        return errorResult("Failed to get actor optimization run", String(error));
+        return errorResult("Failed to get actor optimization run", error);
       }
     },
   );
@@ -135,14 +135,32 @@ export function registerOptimizeTools(server: McpServer) {
           }),
         );
       } catch (error) {
-        return errorResult("Failed to apply actor changes", String(error));
+        return errorResult("Failed to apply actor changes", error);
+      }
+    },
+  );
+
+  server.tool(
+    "recheck_optimization_result",
+    "Re-run the listing check for one optimization result after the Actor changed, then read it with get_actor_optimization_run. Creates no Apify change.",
+    { resultId: z.string().min(1) },
+    async ({ resultId }) => {
+      try {
+        return jsonResult(
+          await actorConsoleApi(
+            `/actors/optimization/results/${encodeURIComponent(resultId)}/recheck`,
+            { method: "POST" },
+          ),
+        );
+      } catch (error) {
+        return errorResult("Failed to recheck optimization result", error);
       }
     },
   );
 
   server.tool(
     "get_actor_change_status",
-    "Get the current generation or application status for an Actor optimization run.",
+    "Deprecated alias of get_actor_optimization_run. Get the current generation or application status for an Actor optimization run.",
     { runId: z.string().min(1) },
     async ({ runId }) => {
       try {
@@ -150,7 +168,7 @@ export function registerOptimizeTools(server: McpServer) {
           await actorConsoleApi(`/actors/optimization/runs/${encodeURIComponent(runId)}`),
         );
       } catch (error) {
-        return errorResult("Failed to get actor change status", String(error));
+        return errorResult("Failed to get actor change status", error);
       }
     },
   );

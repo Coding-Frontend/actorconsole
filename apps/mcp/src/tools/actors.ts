@@ -38,7 +38,7 @@ interface ActorPage {
 
 async function listActors(
   status: z.infer<typeof actorStatus>,
-  input: { limit: number; page?: number; q?: string; readiness?: string },
+  input: { limit: number; page?: number; q?: string; readiness?: string; fields?: string[] },
 ) {
   const query = new URLSearchParams({
     status,
@@ -48,7 +48,23 @@ async function listActors(
   });
   if (input.q) query.set("q", input.q);
   if (input.readiness) query.set("readiness", input.readiness);
-  return actorConsoleApi<ActorPage>(`/actors?${query.toString()}`);
+  const result = await actorConsoleApi<ActorPage>(`/actors?${query.toString()}`);
+  return input.fields?.length ? pickItemFields(result, input.fields) : result;
+}
+
+/** Keep only the requested top-level keys on each item to shrink large listings. */
+function pickItemFields(page: ActorPage, fields: string[]): ActorPage {
+  if (!page || !Array.isArray(page.items)) return page;
+  return {
+    ...page,
+    items: page.items.map((item) =>
+      Object.fromEntries(
+        Object.entries(item as unknown as Record<string, unknown>).filter(([key]) =>
+          fields.includes(key),
+        ),
+      ),
+    ) as unknown as TrackedActor[],
+  };
 }
 
 function registerStatusTool(
@@ -64,13 +80,16 @@ function registerStatusTool(
 ) {
   server.tool(
     name,
-    description,
-    { limit: z.number().int().min(1).max(500).optional().default(100) },
-    async ({ limit }) => {
+    `Deprecated: use list_actors with status=${status}. ${description}`,
+    {
+      limit: z.number().int().min(1).max(500).optional().default(100),
+      page: z.number().int().min(1).optional().default(1),
+    },
+    async ({ limit, page }) => {
       try {
-        return jsonResult(await listActors(status, { limit }));
+        return jsonResult(await listActors(status, { limit, page }));
       } catch (error) {
-        return errorResult(`Failed to ${name.replaceAll("_", " ")}`, String(error));
+        return errorResult(`Failed to ${name.replaceAll("_", " ")}`, error);
       }
     },
   );
@@ -85,6 +104,11 @@ export function registerActorTools(server: McpServer) {
       page: z.number().int().min(1).optional().default(1),
       limit: z.number().int().min(1).max(500).optional().default(100),
       search: z.string().trim().max(120).optional(),
+      fields: z
+        .array(z.string().min(1).max(60))
+        .max(30)
+        .optional()
+        .describe("Top-level item keys to keep, for example apifyActorId and title"),
       readiness: z
         .enum([
           "all",
@@ -104,11 +128,11 @@ export function registerActorTools(server: McpServer) {
         .optional()
         .default("all"),
     },
-    async ({ status, page, limit, search, readiness }) => {
+    async ({ status, page, limit, search, readiness, fields }) => {
       try {
-        return jsonResult(await listActors(status, { page, limit, q: search, readiness }));
+        return jsonResult(await listActors(status, { page, limit, q: search, readiness, fields }));
       } catch (err) {
-        return errorResult("Failed to list actors", String(err));
+        return errorResult("Failed to list actors", err);
       }
     },
   );
@@ -156,7 +180,7 @@ export function registerActorTools(server: McpServer) {
           await actorConsoleApi<unknown>(`/actors/${encodeURIComponent(apifyActorId)}`),
         );
       } catch (err) {
-        return errorResult("Failed to get actor", String(err));
+        return errorResult("Failed to get actor", err);
       }
     },
   );
@@ -169,7 +193,7 @@ export function registerActorTools(server: McpServer) {
       try {
         return jsonResult(await actorConsoleApi("/actors/sync", { method: "POST" }));
       } catch (error) {
-        return errorResult("Failed to sync actors", String(error));
+        return errorResult("Failed to sync actors", error);
       }
     },
   );

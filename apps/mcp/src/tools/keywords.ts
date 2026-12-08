@@ -18,7 +18,7 @@ export function registerKeywordTools(server: McpServer) {
         );
         return jsonResult({ items: result.data, metrics: result.meta ?? null });
       } catch (err) {
-        return errorResult("Failed to search actors", String(err));
+        return errorResult("Failed to search actors", err);
       }
     },
   );
@@ -37,7 +37,7 @@ export function registerKeywordTools(server: McpServer) {
         );
         return jsonResult({ keyword, competitors: result.data, metrics: result.meta ?? null });
       } catch (err) {
-        return errorResult("Failed to fetch competitors", String(err));
+        return errorResult("Failed to fetch competitors", err);
       }
     },
   );

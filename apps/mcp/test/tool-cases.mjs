@@ -178,6 +178,60 @@ export const toolCases = {
     undefined,
     true,
   ),
+  delete_publishing_schedule: write(
+    `/bulk-publishing/schedules/${schedule}`,
+    "DELETE",
+    { scheduleId: schedule, confirm: true },
+  ),
+  recheck_optimization_result: write(
+    "/actors/optimization/results/result-1/recheck",
+    "POST",
+    { resultId: "result-1" },
+  ),
+  list_logo_recommendations: read(
+    "/actors/logo-recommendations",
+    { page: 2 },
+    { status: "PENDING", page: "2", limit: "50" },
+  ),
+  apply_logo_recommendation: write("/actors/logo-recommendations/logo-1/apply", "POST", {
+    recommendationId: "logo-1",
+  }),
+  dismiss_logo_recommendation: write("/actors/logo-recommendations/logo-1/dismiss", "POST", {
+    recommendationId: "logo-1",
+  }),
+  list_keyword_watches: read("/keywords/watchlist"),
+  add_keyword_watch: write(
+    "/keywords/watchlist",
+    "POST",
+    { keyword: "maps scraper" },
+    { keyword: "maps scraper" },
+  ),
+  remove_keyword_watch: write("/keywords/watchlist/watch-1", "DELETE", { watchId: "watch-1" }),
+  get_actor_snapshots: read(`/actors/${actor}/snapshots`, { apifyActorId: actor }),
+  compare_actor_snapshots: read(`/actors/${actor}/snapshots`, { apifyActorId: actor }),
+  list_actor_runs: read("/actors/by-id/actor-internal", { apifyActorId: actor }),
+  get_actor_run: read(
+    "/actors/by-id/actor-internal/runs/run-1",
+    { apifyActorId: actor, runId: "run-1", section: "logs" },
+    { section: "logs" },
+  ),
+  get_profitability: read(
+    "/intelligence/profitability",
+    { from: "2026-01-01", to: "2026-01-31", actorId: "actor-1" },
+    { from: "2026-01-01", to: "2026-01-31", actor: "actor-1" },
+  ),
+  list_actor_costs: read("/intelligence/costs", { page: 3 }, { page: "3" }),
+  get_earnings_estimate: read("/intelligence/earnings"),
+  list_store_watches: read("/intelligence/watches"),
+  add_store_watch: write(
+    "/intelligence/watches",
+    "POST",
+    { storeActorId: "store-1" },
+    { storeActorId: "store-1" },
+  ),
+  remove_store_watch: write("/intelligence/watches/watch-1", "DELETE", { watchId: "watch-1" }),
+  sync_financial_data: write("/actors/revenue/account-refresh", "POST", { report: "revenue" }),
+  get_background_job: read("/actors/refresh/job-1", { kind: "actor_refresh", jobId: "job-1" }),
 };
 
 export function apiFixture(path) {
@@ -205,6 +259,13 @@ export function apiFixture(path) {
       },
     };
   if (path === "/actors") return [];
+  if (path === `/actors/${actor}`) return { actor: { id: "actor-internal" } };
+  if (path === `/actors/${actor}/snapshots`)
+    return [
+      { id: "snap-2", capturedAt: "2026-02-01T00:00:00Z", title: "New", description: "Same" },
+      { id: "snap-1", capturedAt: "2026-01-01T00:00:00Z", title: "Old", description: "Same" },
+    ];
+  if (path === "/actors/by-id/actor-internal") return { runSnapshots: [] };
   if (path === "/keywords/search") return [{ id: "public-actor" }];
   if (path === "/notifications") return { items: [], unread: 3, sources: {} };
   return { id: "fixture", runId: "run-1", queued: 1, ok: true };

@@ -7,6 +7,9 @@ import { registerUsageTools } from "./tools/usage.js";
 import { registerWorkspaceTools } from "./tools/workspace.js";
 import { registerNotificationTools } from "./tools/notifications.js";
 import { registerPublishingTools } from "./tools/publishing.js";
+import { registerMonitoringTools } from "./tools/monitoring.js";
+import { registerFinanceTools } from "./tools/finance.js";
+import { MCP_TOOL_ANNOTATIONS, type McpToolName } from "@actorconsole/shared/mcp";
 import { registerPrompts } from "./prompts.js";
 import { registerResources } from "./resources.js";
 import { version } from "../package.json";
@@ -36,6 +39,8 @@ export async function createServer(): Promise<McpServer> {
     },
   );
 
+  annotateTools(server);
+
   registerActorTools(server);
   registerWorkspaceTools(server);
   registerNotificationTools(server);
@@ -44,8 +49,28 @@ export async function createServer(): Promise<McpServer> {
   registerPricingTools(server);
   registerKeywordTools(server);
   registerUsageTools(server);
+  registerMonitoringTools(server);
+  registerFinanceTools(server);
   registerResources(server);
   registerPrompts(server);
 
   return server;
+}
+
+/**
+ * Attach the shared read-only/destructive/idempotent hints to every tool as it is
+ * registered, so clients can auto-approve reads and warn before writes.
+ */
+function annotateTools(server: McpServer) {
+  const register = server.tool.bind(server) as (...args: unknown[]) => unknown;
+  (server as unknown as { tool: (...args: unknown[]) => unknown }).tool = (
+    name: unknown,
+    description: unknown,
+    schema: unknown,
+    callback: unknown,
+  ) => {
+    const annotations = MCP_TOOL_ANNOTATIONS[name as McpToolName];
+    if (!annotations) throw new Error(`Tool ${String(name)} has no annotations in @actorconsole/shared`);
+    return register(name, description, schema, { ...annotations }, callback);
+  };
 }

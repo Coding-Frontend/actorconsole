@@ -1,3 +1,4 @@
+import { MCP_TOOL_NAMES } from "@actorconsole/shared/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -164,7 +165,7 @@ describe("MCP transports", () => {
         ),
       );
       const catalogs = await Promise.all(clients.map((client) => client.listTools()));
-      expect(catalogs.every((catalog) => catalog.tools.length === 49)).toBe(true);
+      expect(catalogs.every((catalog) => catalog.tools.length === MCP_TOOL_NAMES.length)).toBe(true);
       for (const client of clients) {
         const result = await client.callTool({ name: "get_mcp_capabilities", arguments: {} });
         expect(result.isError).not.toBe(true);
