@@ -16,12 +16,10 @@ type TrendPoint = {
 
 export function BuilderProfileChart({
   discoveries = [],
-  actorConsolePublishing = [],
   trends,
   window,
 }: {
   discoveries?: PublishingPoint[];
-  actorConsolePublishing?: PublishingPoint[];
   trends: TrendPoint[];
   window: number;
 }) {
@@ -39,9 +37,6 @@ export function BuilderProfileChart({
         <TabsTrigger value="actors" className="whitespace-nowrap">
           New Actors
         </TabsTrigger>
-        <TabsTrigger value="published" className="whitespace-nowrap">
-          Published via ActorConsole
-        </TabsTrigger>
       </TabsList>
       <TabsContent value="actors" className="mt-6">
         <p className="mb-4 text-xs text-muted-foreground">
@@ -54,21 +49,6 @@ export function BuilderProfileChart({
           heading="Daily discoveries"
           label="Actors first observed"
           emptyMessage={`No Actors were first observed during this ${window}-day window.`}
-        />
-      </TabsContent>
-      <TabsContent value="published" className="mt-6">
-        <p className="mb-4 text-xs text-muted-foreground">
-          Successful publication events recorded by ActorConsole. These may include republications
-          and do not include Actors published elsewhere or events before recording began.
-        </p>
-        <DailyBarChart
-          points={actorConsolePublishing.map((point) => ({
-            date: point.date,
-            value: point.actors,
-          }))}
-          heading="ActorConsole publication events"
-          label="Publication events"
-          emptyMessage={`No ActorConsole publication events were recorded during this ${window}-day window.`}
         />
       </TabsContent>
       <TabsContent value="users" className="mt-6">

@@ -324,7 +324,6 @@ export default async function BuilderProfilePage({
               </div>
               <BuilderProfileChart
                 discoveries={profile.discoveryChart}
-                actorConsolePublishing={profile.actorConsolePublishingChart}
                 trends={profile.trendChart}
                 window={window}
               />

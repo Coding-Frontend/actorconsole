@@ -24,16 +24,16 @@ describe("builder user history units", () => {
     expect(screen.getByText("Daily discoveries")).toBeTruthy();
     expect(screen.getByText("74")).toBeTruthy();
     expect(screen.getByText(/discovery date, not the publication date/)).toBeTruthy();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Published via ActorConsole" }), {
-      button: 0,
-      ctrlKey: false,
-    });
-    expect(screen.getByText(/may include republications/)).toBeTruthy();
   });
 
-  it("opens on active users, which most builders have data for", () => {
+  it("shows the portfolio history tabs and opens on active users", () => {
     render(<BuilderProfileChart trends={[]} window={30} />);
-    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("Active users");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Active users / 30d",
+      "30-day runs",
+      "New Actors",
+    ]);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Active users / 30d");
   });
 
   it.each([7, 30, 90])("labels rolling user history explicitly in a %s-day view", (window) => {
