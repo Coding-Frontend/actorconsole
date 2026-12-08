@@ -14,6 +14,7 @@ import {
   Star,
 } from "lucide-react";
 import { ApifyMarkdown } from "@/components/marketing/apify-markdown";
+import { OutputSchemaView } from "@/components/marketing/output-schema-view";
 import { SchemaCodeView } from "@/components/marketing/schema-code-view";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,6 +36,7 @@ type Documentation = {
   readme: string | null;
   inputSchema: unknown;
   outputSchema: unknown;
+  datasetItemSchema?: Record<string, unknown> | null;
   ratingBreakdown: Record<string, number> | null;
   rating: number | null;
   reviewCount: number | null;
@@ -237,10 +239,18 @@ export function PublicActorDocumentation({
         )}
       </TabsContent>
       <TabsContent value="input">
-        <SchemaView schema={docs.inputSchema} label="input" />
+        {docs.inputSchema && typeof docs.inputSchema === "object" ? (
+          <SchemaCodeView schema={docs.inputSchema} label="Input schema" />
+        ) : (
+          <Unavailable label="input schema" />
+        )}
       </TabsContent>
       <TabsContent value="output">
-        <SchemaView schema={docs.outputSchema} label="output" />
+        <OutputSchemaView
+          datasetItemSchema={docs.datasetItemSchema}
+          outputSchema={docs.outputSchema}
+          fallback={<Unavailable label="output schema" />}
+        />
       </TabsContent>
       <TabsContent value="changelog">
         <CatalogChangelog
@@ -285,11 +295,6 @@ async function readJsonResponse<T extends { error?: string }>(response: Response
         : `ActorConsole returned HTTP ${response.status}`,
     );
   }
-}
-
-function SchemaView({ schema, label }: { schema: unknown; label: string }) {
-  if (!schema || typeof schema !== "object") return <Unavailable label={`${label} schema`} />;
-  return <SchemaCodeView schema={schema} label={label} />;
 }
 
 function CatalogChangelog({

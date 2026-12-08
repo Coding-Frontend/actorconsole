@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicActorDocumentation } from "./public-actor-documentation";
 
@@ -62,6 +62,39 @@ describe("PublicActorDocumentation", () => {
       expect(screen.getByText("ActorConsole returned HTTP 502")).toBeTruthy();
     });
     expect(screen.queryByText(/Unexpected end of JSON input/i)).toBeNull();
+  });
+
+  it("opens the published dataset JSON first and keeps the Actor output links available", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      ...documentation,
+      outputSchema: { properties: { dataset: { template: "{{links.apiDefaultDatasetUrl}}/items" } } },
+      datasetItemSchema: {
+        type: "object",
+        properties: { jobId: { type: "string" } },
+        required: ["jobId"],
+      },
+    }));
+
+    renderDocumentation("output");
+
+    expect(await screen.findByRole("region", { name: "Dataset item schema" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Fields" }), { key: "Enter" });
+    expect(screen.getByText("jobId")).toBeTruthy();
+    expect(screen.getByText("Required")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Actor output" }), { key: "Enter" });
+    expect(screen.getByRole("region", { name: "Actor output schema" })).toBeTruthy();
+  });
+
+  it("shows the Actor output schema when the dataset schema is absent", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      ...documentation,
+      outputSchema: { actorOutputSchemaVersion: 1, properties: {} },
+    }));
+
+    renderDocumentation("output");
+
+    expect(await screen.findByRole("region", { name: "Actor output schema" })).toBeTruthy();
+    expect(screen.queryByRole("tablist", { name: "Output schema views" })).toBeNull();
   });
 });
 

@@ -10,6 +10,7 @@ export type PublicActorDocumentation = {
   readme: string | null;
   inputSchema: unknown;
   outputSchema: unknown;
+  datasetItemSchema: Record<string, unknown> | null;
   ratingBreakdown: Record<string, number> | null;
   rating: number | null;
   reviewCount: number | null;
@@ -98,33 +99,32 @@ function flightStrings(html: string) {
   return values;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function flightObject(payloads: string[], property: RegExp) {
+  for (const payload of payloads) {
+    const index = payload.search(property);
+    if (index < 0) continue;
+    const json = extractBalancedJson(payload, index);
+    if (!json) continue;
+    try {
+      return asRecord(JSON.parse(json));
+    } catch {
+      // Try the next payload when a stream fragment is incomplete.
+    }
+  }
+  return null;
+}
+
 function publicSchemasAndRating(html: string) {
-  const payload = flightStrings(html).find(
-    (item) => item.includes('"actorDefinition"') && item.includes('"input"'),
-  );
-  if (!payload) {
-    return {
-      inputSchema: null,
-      outputSchema: null,
-      rating: null,
-      reviewCount: null,
-      ratingBreakdown: null,
-    };
-  }
-  const definitionJson = extractBalancedJson(payload, payload.indexOf('"actorDefinition"'));
-  let definition: Record<string, unknown> | null = null;
-  try {
-    definition = definitionJson ? (JSON.parse(definitionJson) as Record<string, unknown>) : null;
-  } catch {
-    definition = null;
-  }
-  const ratingJson = extractBalancedJson(payload, payload.indexOf('"reviewsFullRating"'));
-  let ratingInfo: Record<string, unknown> | null = null;
-  try {
-    ratingInfo = ratingJson ? (JSON.parse(ratingJson) as Record<string, unknown>) : null;
-  } catch {
-    ratingInfo = null;
-  }
+  const payloads = flightStrings(html);
+  const definition = flightObject(payloads, /"actorDefinition"\s*:\s*\{/);
+  const dataset = asRecord(asRecord(definition?.storages)?.dataset);
+  const ratingInfo = flightObject(payloads, /"reviewsFullRating"\s*:\s*\{/);
   const rating = typeof ratingInfo?.rating === "number" ? ratingInfo.rating : null;
   const reviewCount = typeof ratingInfo?.reviewsCount === "number" ? ratingInfo.reviewsCount : null;
   const ratingBreakdown =
@@ -138,6 +138,7 @@ function publicSchemasAndRating(html: string) {
   return {
     inputSchema: definition?.input ?? null,
     outputSchema: definition?.output ?? null,
+    datasetItemSchema: asRecord(dataset?.fields),
     rating,
     reviewCount,
     ratingBreakdown,
@@ -162,6 +163,7 @@ export async function getPublicActorStoreRating(username: string, actorName: str
     return {
       inputSchema: null,
       outputSchema: null,
+      datasetItemSchema: null,
       rating: null,
       reviewCount: null,
       ratingBreakdown: null,
@@ -188,6 +190,7 @@ export async function getPublicActorDocumentation(
   let catalog = {
     inputSchema: null as unknown,
     outputSchema: null as unknown,
+    datasetItemSchema: null as Record<string, unknown> | null,
     rating: null as number | null,
     reviewCount: null as number | null,
     ratingBreakdown: null as Record<string, number> | null,

@@ -1,5 +1,50 @@
-import { describe, expect, it } from "vitest";
-import { parsePublicActorReviews, publicReviewFallback } from "../../src/lib/public-actor-content.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getPublicActor } from "@actorconsole/apify";
+import {
+  getPublicActorDocumentation,
+  parsePublicActorReviews,
+  publicReviewFallback,
+} from "../../src/lib/public-actor-content.js";
+import { fetchPublicDocument } from "../../src/lib/public-document.js";
+
+vi.mock("@actorconsole/apify", () => ({ getPublicActor: vi.fn(), getAdminApifyClient: vi.fn() }));
+vi.mock("../../src/lib/public-document.js", () => ({ fetchPublicDocument: vi.fn() }));
+
+afterEach(() => {
+  vi.resetAllMocks();
+});
+
+describe("getPublicActorDocumentation", () => {
+  it("returns the Store's dataset record schema separately from the Actor output links", async () => {
+    const datasetItemSchema = {
+      type: "object",
+      properties: { jobId: { type: "string" }, skills: { type: "array", items: { type: "string" } } },
+      required: ["jobId"],
+    };
+    const output = {
+      actorOutputSchemaVersion: 1,
+      properties: { dataset: { template: "{{links.apiDefaultDatasetUrl}}/items" } },
+    };
+    const definition = { output, storages: { dataset: { fields: datasetItemSchema } } };
+    const flight = (data: object) =>
+      `<script>self.__next_f.push(${JSON.stringify([1, `1:${JSON.stringify(data)}\n`])})</script>`;
+
+    vi.mocked(getPublicActor).mockResolvedValue(null);
+    vi.mocked(fetchPublicDocument).mockImplementation(async (url) =>
+      url.endsWith(".md")
+        ? "# README\n\nScrape current job listings."
+        : flight({ actorDefinition: definition }) + flight({ reviewsFullRating: { rating: 5 } }),
+    );
+
+    expect(await getPublicActorDocumentation("builder", "actor", "actor-id")).toMatchObject({
+      readme: "Scrape current job listings.",
+      inputSchema: null,
+      outputSchema: output,
+      datasetItemSchema,
+      rating: 5,
+    });
+  });
+});
 
 describe("publicReviewFallback", () => {
   it("does not expose invalid Console credential errors to public visitors", () => {
