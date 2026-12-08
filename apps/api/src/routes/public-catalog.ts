@@ -36,6 +36,7 @@ const operations: Record<string, (input: unknown) => Promise<{ data: unknown } |
     ([names, days, limit]) => builders.getBuildersForComparison(names, days, limit)),
   "comparison-history": operation(z.tuple([usernames, window]), ([names, days]) => builders.getBuilderComparisonHistory(names, days)),
   "search-builders": operation(z.tuple([query, window]), ([text, days]) => builders.searchBuildersForComparison(text, days)),
+  "search-builder-identities": operation(z.tuple([query]), ([text]) => builders.searchBuilderIdentities(text)),
   "search-actors": operation(z.tuple([query, window]), ([text, days]) => builders.searchActorsForComparison(text, days)),
   leaderboard: operation(z.tuple([z.object({
     metric: z.enum(["new-actors", "actors", "monthly-users", "total-users", "monthly-runs", "total-runs", "estimated-revenue"]),
@@ -44,6 +45,8 @@ const operations: Record<string, (input: unknown) => Promise<{ data: unknown } |
   })]), ([options]) => builders.getBuilderLeaderboard(options)),
   profile: operation(z.tuple([identifier, profileOptions]), ([name, options]) => builders.getBuilderProfile(name, options)),
   actor: operation(z.tuple([identifier, identifier, window]), ([name, actorName, days]) => builders.getBuilderActorDetail(name, actorName, days)),
+  "comparison-actor": operation(z.tuple([identifier, identifier, window]), ([name, actorName, days]) =>
+    builders.getBuilderActorDetail(name, actorName, days, { includeRelated: false })),
   "research-categories": operation(z.tuple([]), () => getResearchCategories()),
   research: operation(z.tuple([z.object({
     query, category: z.string().max(80), sort: z.enum(["users", "trending", "runs", "newest", "rating"]), window, page,

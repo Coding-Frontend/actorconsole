@@ -470,7 +470,7 @@ export async function getBuilderComparisonHistory(usernames: string[], window: B
   return history;
 }
 
-export async function searchBuildersForComparison(query: string, window: BuilderWindow = 30) {
+export async function searchBuilderIdentities(query: string) {
   const term = query.trim().slice(0, 80);
   if (term.length < 2) return [];
   const matches = await db.storeActor.findMany({
@@ -482,8 +482,17 @@ export async function searchBuildersForComparison(query: string, window: Builder
     distinct: ["username"],
     orderBy: [{ users30Days: "desc" }, { totalUsers: "desc" }],
     take: 8,
-    select: { username: true },
+    select: { username: true, ownerName: true, ownerPictureUrl: true },
   });
+  return matches.map((actor) => ({
+    username: actor.username,
+    name: ownerDisplayName(actor.ownerName, actor.username),
+    pictureUrl: actor.ownerPictureUrl,
+  }));
+}
+
+export async function searchBuildersForComparison(query: string, window: BuilderWindow = 30) {
+  const matches = await searchBuilderIdentities(query);
   return getBuildersForComparison(
     matches.map((entry) => entry.username),
     window,
@@ -1008,6 +1017,7 @@ export async function getBuilderActorDetail(
   username: string,
   actorName: string,
   window: BuilderWindow = 30,
+  { includeRelated = true }: { includeRelated?: boolean } = {},
 ): Promise<BuilderActorDetail | null> {
   const actor = await db.storeActor.findFirst({
     where: { username, actorName, ...HISTORICAL_CATALOG_ACTOR_WHERE },
@@ -1023,13 +1033,6 @@ export async function getBuilderActorDetail(
   // crawl. If the Store is unavailable, the durable catalog record remains a
   // complete fallback.
   const isAvailable = actor.isPublic && !actor.isDeprecated;
-  const [publicActor, storeRating] = isAvailable
-    ? await Promise.all([
-        optionalWithin(getPublicActor(`${username}/${actorName}`), 3_000),
-        optionalWithin(getPublicActorStoreRating(username, actorName), 3_000),
-      ])
-    : [null, null];
-
   const activeUsersOrder =
     window === 7
       ? ({ users7Days: "desc" } as const)
@@ -1037,12 +1040,16 @@ export async function getBuilderActorDetail(
         ? ({ users90Days: "desc" } as const)
         : ({ users30Days: "desc" } as const);
 
-  const related = await db.storeActor.findMany({
-    where: { username, ...PUBLIC_CATALOG_ACTOR_WHERE, id: { not: actor.id } },
-    orderBy: [activeUsersOrder, { totalUsers: "desc" }],
-    take: 4,
-    select: actorCoreSelect,
-  });
+  const [publicActor, storeRating, related] = await Promise.all([
+    isAvailable ? optionalWithin(getPublicActor(`${username}/${actorName}`), 3_000) : null,
+    isAvailable ? optionalWithin(getPublicActorStoreRating(username, actorName), 3_000) : null,
+    includeRelated ? db.storeActor.findMany({
+      where: { username, ...PUBLIC_CATALOG_ACTOR_WHERE, id: { not: actor.id } },
+      orderBy: [activeUsersOrder, { totalUsers: "desc" }],
+      take: 4,
+      select: actorCoreSelect,
+    }) : [],
+  ]);
   const snapshots = toSnapshotPoints(actor as StoreActorRow).sort(
     (a, b) => a.capturedAt.getTime() - b.capturedAt.getTime(),
   );

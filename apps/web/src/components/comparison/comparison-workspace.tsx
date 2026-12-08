@@ -5,20 +5,20 @@ import { useEffect, useRef, useState, type ReactNode, type UIEvent } from "react
 import Link from "next/link";
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowUpRight, ChevronDown, Plus, Search, X } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { MetricValue, comparisonValuePresent, type ComparisonRow } from "./comparison-ui";
+import { ComparisonAvatar, MetricValue, comparisonValuePresent, type ComparisonRow } from "./comparison-ui";
 import { ComparisonCharts } from "./comparison-charts";
 import { metricLeader } from "./comparison-chart-data";
-import type { PublicCompareItem, PublicCompareKind } from "./public-comparison-items";
+import type { BuilderComparisonHistory, PublicCompareItem, PublicCompareKind } from "./public-comparison-items";
 
 export function ComparisonWorkspace({
   items,
   rows,
   kind,
   window,
+  history,
   searchControl,
   onRemove,
   onWindowChange,
@@ -28,6 +28,7 @@ export function ComparisonWorkspace({
   rows: ComparisonRow[];
   kind: PublicCompareKind;
   window: number;
+  history?: Promise<BuilderComparisonHistory>;
   searchControl: ReactNode;
   onRemove: (id: string) => void;
   onWindowChange: (days: 7 | 30 | 90) => void;
@@ -209,12 +210,7 @@ export function ComparisonWorkspace({
                     aria-label={`Change ${item.title}`}
                     className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Avatar className="h-8 w-8 shrink-0 rounded-md border border-border">
-                      {item.imageUrl ? <AvatarImage src={item.imageUrl} alt="" /> : null}
-                      <AvatarFallback className="rounded-md text-[10px] font-semibold">
-                        {item.title.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <ComparisonAvatar item={item} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{item.title}</span>
                       <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
@@ -282,7 +278,7 @@ export function ComparisonWorkspace({
         </p>
       </section>
 
-      <ComparisonCharts items={items} kind={kind} window={window} />
+      <ComparisonCharts items={items} kind={kind} window={window} history={history} />
 
       <section aria-label="Comparison details" className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

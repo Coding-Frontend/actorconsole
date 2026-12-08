@@ -44,6 +44,13 @@ export async function searchBuildersForComparison(
   >("search-builders", [query, window]);
 }
 
+export function searchBuilderIdentities(query: string) {
+  return backendData<Array<Pick<BuilderLeaderboardEntry, "username" | "name" | "pictureUrl">>>(
+    "search-builder-identities",
+    [query],
+  );
+}
+
 export async function searchActorsForComparison(
   query: string,
   window: BuilderWindow = 30,
@@ -105,4 +112,12 @@ export async function getBuilderActorDetail(
   window: BuilderWindow = 30,
 ): Promise<BuilderActorDetail | null> {
   return backendData<BuilderActorDetail | null>("actor", [username, actorName, window]);
+}
+
+export function getBuilderActorForComparison(
+  username: string,
+  actorName: string,
+  window: BuilderWindow,
+) {
+  return backendData<BuilderActorDetail | null>("comparison-actor", [username, actorName, window]);
 }

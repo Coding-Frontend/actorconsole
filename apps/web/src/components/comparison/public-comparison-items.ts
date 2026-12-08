@@ -27,6 +27,8 @@ export interface PublicCompareItem extends ComparisonItem {
   }>;
 }
 
+export type BuilderComparisonHistory = Map<string, NonNullable<PublicCompareItem["history"]>>;
+
 export const builderComparisonRows: ComparisonRow[] = [
   { key: "earningsLow", label: "Low estimate / 30d", group: "Earnings", format: "currency" },
   {
@@ -145,11 +147,10 @@ function pricingDetails(pricing: BuilderActorPricing[] | undefined) {
   };
 }
 
-export function builderCompareItem(
-  builder: BuilderCompareSource,
-  window: BuilderWindow = 30,
-  rankMetric: BuilderMetric = "monthly-users",
-): PublicCompareItem {
+export function builderComparisonIdentity(
+  builder: Pick<BuilderCompareSource, "username" | "name" | "pictureUrl">,
+  window: BuilderWindow,
+): Omit<PublicCompareItem, "metrics"> {
   return {
     kind: "builder",
     id: builder.username,
@@ -159,6 +160,16 @@ export function builderCompareItem(
     subtitle: `@${builder.username}`,
     href: `/builders/${encodeURIComponent(builder.username)}?window=${window}`,
     imageUrl: builder.pictureUrl,
+  };
+}
+
+export function builderCompareItem(
+  builder: BuilderCompareSource,
+  window: BuilderWindow = 30,
+  rankMetric: BuilderMetric = "monthly-users",
+): PublicCompareItem {
+  return {
+    ...builderComparisonIdentity(builder, window),
     metrics: {
       earningsLow: builder.earnings?.lowUsd ?? null,
       earningsCentral: builder.earnings?.centralUsd ?? null,

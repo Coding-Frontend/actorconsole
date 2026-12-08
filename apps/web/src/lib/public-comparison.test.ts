@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   history: vi.fn(),
   builders: vi.fn(),
   actor: vi.fn(),
+  identities: vi.fn(),
   logError: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
@@ -13,16 +14,18 @@ vi.mock("@/lib/builders", () => ({
   BUILDER_WINDOWS: [7, 30, 90],
   getBuilderComparisonHistory: mocks.history,
   getBuildersForComparison: mocks.builders,
-  getBuilderActorDetail: mocks.actor,
+  getBuilderActorForComparison: mocks.actor,
+  searchBuilderIdentities: mocks.identities,
   searchActorsForComparison: vi.fn(),
   searchBuildersForComparison: vi.fn(),
 }));
-vi.mock("@/components/comparison/public-comparison-items", () => ({
+vi.mock("@/components/comparison/public-comparison-items", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   builderCompareItem: (builder: PublicCompareItem) => ({ ...builder }),
   actorCompareItem: (_username: string, actor: PublicCompareItem) => ({ ...actor }),
 }));
 
-import { loadPublicComparison } from "./public-comparison";
+import { loadPublicComparison, searchPublicComparison } from "./public-comparison";
 
 const builder: PublicCompareItem = {
   id: "atlas",
@@ -41,6 +44,27 @@ beforeEach(() => {
 });
 
 describe("public comparison history loading", () => {
+  it("opens an empty comparison with no catalog requests", async () => {
+    expect(await loadPublicComparison("builder", [], 30)).toEqual({ items: [], missing: 0 });
+    expect(mocks.builders).not.toHaveBeenCalled();
+    expect(mocks.history).not.toHaveBeenCalled();
+  });
+
+  it("loads builder metrics without waiting for historical snapshots when streaming the page", async () => {
+    const result = await loadPublicComparison("builder", ["atlas"], 90, { includeHistory: false });
+    expect(result.items[0]?.metrics.activeUsers).toBe(100);
+    expect(mocks.history).not.toHaveBeenCalled();
+  });
+
+  it("returns the logo and name for picker results without loading comparison metrics", async () => {
+    mocks.identities.mockResolvedValue([
+      { username: "atlas", name: "Atlas", pictureUrl: "/atlas.png" },
+    ]);
+    expect(await searchPublicComparison("builder", "atlas", 90, { picker: true })).toEqual([
+      expect.objectContaining({ id: "atlas", title: "Atlas", imageUrl: "/atlas.png", metrics: {} }),
+    ]);
+    expect(mocks.builders).not.toHaveBeenCalled();
+  });
   it("excludes retired Actors from current comparisons", async () => {
     mocks.actor.mockResolvedValue({ ...builder, isAvailable: false });
     const result = await loadPublicComparison("actor", ["atlas/retired"], 30);

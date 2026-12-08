@@ -32,6 +32,7 @@ import {
   effectiveActorPicture,
   getBuildersForComparison,
   newlyPublishedWhere,
+  searchBuilderIdentities,
 } from "../../src/lib/builders.js";
 
 beforeEach(() => {
@@ -95,6 +96,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("builder catalog availability and history", () => {
+  it("returns only public builder identities and logos for picker search", async () => {
+    const picture = "https://images.apify.com/alice.png";
+    mocks.actor.findMany.mockResolvedValueOnce([
+      { username: "alice", ownerName: "Alice", ownerPictureUrl: picture },
+      { username: "alice-studio", ownerName: null, ownerPictureUrl: null },
+    ]);
+
+    expect(await searchBuilderIdentities(" alice ")).toEqual([
+      { username: "alice", name: "Alice", pictureUrl: picture },
+      { username: "alice-studio", name: null, pictureUrl: null },
+    ]);
+    expect(mocks.actor.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ isPublic: true, isDeprecated: false }),
+      select: { username: true, ownerName: true, ownerPictureUrl: true },
+    }));
+    expect(mocks.actor.groupBy).not.toHaveBeenCalled();
+    expect(mocks.earnings).not.toHaveBeenCalled();
+  });
+
   it("prefers an Actor thumbnail, then website logo, then initials fallback", () => {
     expect(
       effectiveActorPicture({

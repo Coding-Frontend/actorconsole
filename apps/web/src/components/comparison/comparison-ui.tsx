@@ -20,6 +20,17 @@ export interface ComparisonRow {
   better?: "higher" | "lower";
 }
 
+export function ComparisonAvatar({ item }: { item: Pick<ComparisonItem, "title" | "imageUrl"> }) {
+  return (
+    <Avatar aria-hidden="true" className="border-border h-8 w-8 rounded-md border">
+      {item.imageUrl ? <AvatarImage src={item.imageUrl} alt="" className="object-cover" /> : null}
+      <AvatarFallback className="rounded-md text-xs font-semibold">
+        {item.title.slice(0, 2).toUpperCase()}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
 export function comparisonValuePresent(value: ComparisonItem["metrics"][string] | undefined) {
   return value != null && value !== "" && (!Array.isArray(value) || value.length > 0);
 }

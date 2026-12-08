@@ -44,6 +44,8 @@ describe("public comparison explorer", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Search builders to compare" }), {
       target: { value: "second" },
     });
+    expect(await screen.findByText("SE")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("view=picker"), expect.anything());
     fireEvent.click(
       await screen.findByRole("button", { name: "Add Second builder to comparison" }),
     );

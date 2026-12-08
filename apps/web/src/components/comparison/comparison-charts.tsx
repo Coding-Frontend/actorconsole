@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import { ChartFrame } from "@/components/charts/chart-system";
 import { ChartJsChart } from "@/components/charts/chartjs-chart";
 import { BarChart3, Table2 } from "lucide-react";
@@ -11,7 +11,11 @@ import {
   metricChartData,
   numericMetric,
 } from "./comparison-chart-data";
-import type { PublicCompareItem, PublicCompareKind } from "./public-comparison-items";
+import type {
+  BuilderComparisonHistory,
+  PublicCompareItem,
+  PublicCompareKind,
+} from "./public-comparison-items";
 
 const compact = (value: number) =>
   new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -334,10 +338,12 @@ export function ComparisonCharts({
   items,
   kind,
   window,
+  history,
 }: {
   items: PublicCompareItem[];
   kind: PublicCompareKind;
   window: number;
+  history?: Promise<BuilderComparisonHistory>;
 }) {
   const [table, setTable] = useState(false);
   return (
@@ -425,11 +431,29 @@ export function ComparisonCharts({
           Observed snapshots over the selected {window} days. These are rolling totals, not daily
           events.
         </p>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <HistoryChart items={items} metric="users" title="Active users / 30d" />
-          <HistoryChart items={items} metric="runs" title="Runs / 30d" />
-        </div>
+        <Suspense fallback={<ChartEmpty>Loading activity history…</ChartEmpty>}>
+          <ActivityHistory items={items} history={history} />
+        </Suspense>
       </section>
+    </div>
+  );
+}
+
+function ActivityHistory({
+  items,
+  history,
+}: {
+  items: PublicCompareItem[];
+  history?: Promise<BuilderComparisonHistory>;
+}) {
+  const byBuilder = history ? use(history) : null;
+  const chartItems = byBuilder
+    ? items.map((item) => ({ ...item, history: byBuilder.get(item.username) }))
+    : items;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <HistoryChart items={chartItems} metric="users" title="Active users / 30d" />
+      <HistoryChart items={chartItems} metric="runs" title="Runs / 30d" />
     </div>
   );
 }

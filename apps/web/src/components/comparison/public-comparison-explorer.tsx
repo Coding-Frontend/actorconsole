@@ -1,10 +1,9 @@
 "use client";
 
-import { EarningsMethod } from "@/components/intelligence/earnings-summary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, RotateCcw, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,12 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { BuilderWindow } from "@actorconsole/shared/builders";
 import { ComparisonPanel } from "./comparison-panel";
+import { ComparisonAvatar } from "./comparison-ui";
 import { ComparisonWorkspace } from "./comparison-workspace";
 import { COMPARISON_PRESETS } from "./comparison-presets";
 import {
   actorComparisonRows,
   builderComparisonRows,
   publicComparisonHref,
+  type BuilderComparisonHistory,
   type PublicCompareItem,
   type PublicCompareKind,
 } from "./public-comparison-items";
@@ -26,6 +27,7 @@ interface Props {
   items: PublicCompareItem[];
   kind: PublicCompareKind;
   window: BuilderWindow;
+  history?: Promise<BuilderComparisonHistory>;
   mode: "drawer" | "page";
   onAdd?: (item: PublicCompareItem) => void;
   onRemove?: (id: string) => void;
@@ -42,6 +44,7 @@ export function PublicComparisonExplorer({
   items,
   kind,
   window,
+  history,
   mode,
   onAdd,
   onRemove,
@@ -115,6 +118,7 @@ export function PublicComparisonExplorer({
     setSearchError("");
     const timer = globalThis.setTimeout(() => {
       const params = new URLSearchParams({ kind, q: term, window: String(window) });
+      if (kind === "builder") params.set("view", "picker");
       fetch(`/api/public/comparison/search?${params.toString()}`, { signal: controller.signal })
         .then(async (response) => {
           const body = await response.json();
@@ -198,7 +202,7 @@ export function PublicComparisonExplorer({
       className={
         mode === "page"
           ? "relative z-20 w-full lg:max-w-md"
-          : "border-border bg-card border px-4 py-4 sm:px-5"
+          : "border border-border bg-card px-4 py-4 sm:px-5"
       }
       aria-label={`Add ${kind === "actor" ? "an Actor" : "a builder"}`}
     >
@@ -208,16 +212,16 @@ export function PublicComparisonExplorer({
             <p className="text-sm font-semibold">
               Add {kind === "actor" ? "an Actor" : "a builder"}
             </p>
-            <p className="text-muted-foreground mt-1 text-xs">
+            <p className="mt-1 text-xs text-muted-foreground">
               Search the public catalog without leaving this comparison.
             </p>
           </div>
-          <span className="text-muted-foreground text-xs">{items.length} of 5 selected</span>
+          <span className="text-xs text-muted-foreground">{items.length} of 5 selected</span>
         </div>
       ) : null}
       <div className={mode === "page" ? "relative" : "relative mt-3 block"}>
         <Search
-          className="text-muted-foreground absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+          className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
@@ -230,13 +234,13 @@ export function PublicComparisonExplorer({
         />
       </div>
       {items.length >= 5 && !replacementId ? (
-        <p className="text-muted-foreground mt-2 text-xs">Remove one item to add another.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Remove one item to add another.</p>
       ) : null}
       {query.trim().length === 1 ? (
-        <p className="text-muted-foreground mt-2 text-xs">Type one more character to search.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Type one more character to search.</p>
       ) : null}
       {searching ? (
-        <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs" role="status">
+        <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" role="status">
           <Spinner decorative size="sm" /> Searching…
         </p>
       ) : null}
@@ -246,7 +250,7 @@ export function PublicComparisonExplorer({
         </Alert>
       ) : null}
       {!searching && query.trim().length >= 2 && !searchError && suggestions.length === 0 ? (
-        <p className="text-muted-foreground mt-2 text-xs">
+        <p className="mt-2 text-xs text-muted-foreground">
           No more matching {kind === "actor" ? "Actors" : "builders"} found.
         </p>
       ) : null}
@@ -254,19 +258,23 @@ export function PublicComparisonExplorer({
         <ul
           className={
             mode === "page" && !displayItems.length
-              ? "border-border bg-card absolute left-0 right-0 top-full z-30 mt-1 max-h-72 divide-y overflow-auto border px-3 shadow-xl"
-              : "border-border mt-3 max-h-72 divide-y overflow-auto border-t"
+              ? "absolute left-0 right-0 top-full z-30 mt-1 max-h-72 divide-y overflow-auto border border-border bg-card px-3 shadow-xl"
+              : "mt-3 max-h-72 divide-y overflow-auto border-t border-border"
           }
         >
           {suggestions.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{item.title}</p>
-                <p className="text-muted-foreground truncate text-xs">{item.subtitle}</p>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <ComparisonAvatar item={item} />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{item.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">{item.subtitle}</p>
+                </div>
               </div>
               <Button
                 size="sm"
                 variant="outline"
+                className="shrink-0"
                 onClick={() => add(item)}
                 aria-label={`Add ${item.title} to comparison`}
               >
@@ -285,7 +293,7 @@ export function PublicComparisonExplorer({
         <div
           className={
             mode === "page"
-              ? "border-border flex flex-col gap-4 border-b pb-4 lg:flex-row lg:items-center lg:justify-between"
+              ? "flex flex-col gap-4 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between"
               : "space-y-5"
           }
         >
@@ -293,7 +301,7 @@ export function PublicComparisonExplorer({
             className={
               mode === "page"
                 ? "flex shrink-0 items-center justify-between gap-4"
-                : "border-border bg-card flex flex-col gap-4 border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5"
+                : "flex flex-col gap-4 border border-border bg-card px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5"
             }
           >
             <div>
@@ -301,7 +309,7 @@ export function PublicComparisonExplorer({
                 {mode === "page" ? "Period" : "Reporting period"}
               </p>
               {mode === "drawer" ? (
-                <p className="text-muted-foreground mt-1 text-xs">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {kind === "actor"
                     ? "The active-user comparison uses this period. Rows marked 7d, 30d, or 90d keep their stated period."
                     : "Active users and new Actors use this period. Runs / 30d always shows 30 days."}
@@ -328,11 +336,9 @@ export function PublicComparisonExplorer({
         </div>
       ) : null}
 
-      {detailError ? (
-        <Alert tone="danger">{detailError}</Alert>
-      ) : null}
+      {detailError ? <Alert tone="danger">{detailError}</Alert> : null}
       {refreshing ? (
-        <p className="text-muted-foreground flex items-center gap-2 text-xs" role="status">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
           <Spinner decorative size="sm" /> Updating comparison details…
         </p>
       ) : null}
@@ -342,6 +348,7 @@ export function PublicComparisonExplorer({
           rows={rows}
           kind={kind}
           window={window}
+          history={history}
           searchControl={searchControl}
           onRemove={remove}
           onWindowChange={(days) => void changeWindow(days)}
@@ -360,22 +367,22 @@ export function PublicComparisonExplorer({
           presentation={mode === "page" ? "columns" : "matrix"}
         />
       ) : (
-        <div className="border-border bg-card border px-6 py-10 text-center">
+        <div className="border border-border bg-card px-6 py-10 text-center">
           <p className="font-semibold">
             Choose your first {kind === "actor" ? "Actor" : "builder"}
           </p>
-          <p className="text-muted-foreground mt-2 text-sm">
+          <p className="mt-2 text-sm text-muted-foreground">
             Search above, then add up to four more for a side-by-side view.
           </p>
           {mode === "page" ? (
             <div className="mt-6">
-              <p className="text-muted-foreground text-xs">Or start from a popular comparison</p>
+              <p className="text-xs text-muted-foreground">Or start from a popular comparison</p>
               <ul className="mt-3 flex list-none flex-wrap justify-center gap-2 p-0">
                 {COMPARISON_PRESETS[kind].map((preset) => (
                   <li key={preset.label}>
                     <Link
                       href={publicComparisonHref(kind, preset.ids, window)}
-                      className="border-border hover:border-ring/60 hover:bg-accent inline-flex items-center rounded-sm border px-3 py-2 text-sm font-medium transition-colors"
+                      className="inline-flex items-center rounded-sm border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-ring/60 hover:bg-accent"
                     >
                       {preset.label}
                     </Link>
@@ -387,18 +394,19 @@ export function PublicComparisonExplorer({
         </div>
       )}
       {displayItems.length ? (
-        <>
-          <p className="text-muted-foreground text-xs">
-            Earnings are public monthly scenarios before costs. Per-Actor minimum, average, and
-            maximum use central estimates of covered Actors.
-          </p>
-          <EarningsMethod />
-        </>
-      ) : null}
-      {mode === "page" && displayItems.length ? (
-        <Button size="sm" variant="ghost" onClick={() => router.refresh()}>
-          <RotateCcw className="mr-1.5 h-4 w-4" /> Refresh catalog data
-        </Button>
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
+          <span>
+            Earnings are 30-day creator revenue estimates before costs.
+            {kind === "builder" &&
+              " Per-Actor figures use the central estimate for covered Actors."}
+          </span>
+          <Link
+            href="/builders#earnings-method"
+            className="text-foreground underline underline-offset-4"
+          >
+            How estimates work
+          </Link>
+        </p>
       ) : null}
     </div>
   );

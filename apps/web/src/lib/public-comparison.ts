@@ -2,20 +2,19 @@ import "server-only";
 import { getLogger } from "@actorconsole/shared";
 
 import {
-  getBuilderActorDetail,
+  getBuilderActorForComparison,
   getBuildersForComparison,
   getBuilderComparisonHistory,
   searchActorsForComparison,
+  searchBuilderIdentities,
   searchBuildersForComparison,
 } from "@/lib/builders";
-import {
-  BUILDER_WINDOWS,
-  type BuilderWindow,
-  type BuilderProfile,
-} from "@actorconsole/shared/builders";
+import { BUILDER_WINDOWS, type BuilderWindow } from "@actorconsole/shared/builders";
 import {
   actorCompareItem,
   builderCompareItem,
+  builderComparisonIdentity,
+  type BuilderComparisonHistory,
   type PublicCompareItem,
   type PublicCompareKind,
 } from "@/components/comparison/public-comparison-items";
@@ -30,30 +29,51 @@ export function parseComparisonIds(value: string | string[] | null | undefined) 
   return [...new Set(values.filter((item) => item.length > 0 && item.length <= 200))].slice(0, 5);
 }
 
+function builderUsernames(ids: string[]) {
+  return ids.filter((id) => /^[\w.-]{1,100}$/.test(id));
+}
+
+export async function loadPublicBuilderHistory(
+  ids: string[],
+  window: BuilderWindow,
+): Promise<BuilderComparisonHistory> {
+  const usernames = builderUsernames(parseComparisonIds(ids)).sort();
+  if (!usernames.length) return new Map();
+  try {
+    const history = await getBuilderComparisonHistory(usernames, window);
+    return new Map(
+      [...history].map(([username, points]) => [
+        username,
+        points.map((point) => ({
+          date: point.date,
+          users: point.observed ? point.users : null,
+          runs: point.observed ? point.runs : null,
+          usersCoverage: point.usersCoverage,
+          runsCoverage: point.runsCoverage,
+        })),
+      ]),
+    );
+  } catch (error) {
+    getLogger("web:comparison").error({ error }, "Could not load comparison history");
+    return new Map();
+  }
+}
+
 export async function loadPublicComparison(
   kind: PublicCompareKind,
   ids: string[],
   window: BuilderWindow,
+  { includeHistory = true }: { includeHistory?: boolean } = {},
 ): Promise<{ items: PublicCompareItem[]; missing: number }> {
   const requested = parseComparisonIds(ids);
+  if (!requested.length) return { items: [], missing: 0 };
   const historyPromise =
-    kind === "builder"
-      ? getBuilderComparisonHistory(
-          requested.filter((id) => /^[\w.-]{1,100}$/.test(id)),
-          window,
-        ).catch((error) => {
-          getLogger("web:comparison").error({ error }, "Could not load comparison history");
-          return new Map<string, BuilderProfile["trendChart"]>();
-        })
-      : null;
+    kind === "builder" && includeHistory ? loadPublicBuilderHistory(requested, window) : null;
   const resolved =
     kind === "builder"
-      ? (
-          await getBuildersForComparison(
-            requested.filter((id) => /^[\w.-]{1,100}$/.test(id)),
-            window,
-          )
-        ).map((builder) => builderCompareItem(builder, window))
+      ? (await getBuildersForComparison(builderUsernames(requested), window)).map((builder) =>
+          builderCompareItem(builder, window),
+        )
       : await Promise.all(
           requested.map(async (id): Promise<PublicCompareItem | null> => {
             const slash = id.indexOf("/");
@@ -62,7 +82,7 @@ export async function loadPublicComparison(
             const actorName = id.slice(slash + 1);
             if (!/^[\w.-]{1,100}$/.test(username) || !/^[\w.-]{1,100}$/.test(actorName))
               return null;
-            const actor = await getBuilderActorDetail(username, actorName, window);
+            const actor = await getBuilderActorForComparison(username, actorName, window);
             return actor && actor.isAvailable !== false
               ? actorCompareItem(username, actor, window)
               : null;
@@ -72,13 +92,7 @@ export async function loadPublicComparison(
   const history = await historyPromise;
   if (history)
     for (const item of items) {
-      item.history = history.get(item.username)?.map((point) => ({
-        date: point.date,
-        users: point.observed ? point.users : null,
-        runs: point.observed ? point.runs : null,
-        usersCoverage: point.usersCoverage,
-        runsCoverage: point.runsCoverage,
-      }));
+      item.history = history.get(item.username);
     }
   return { items, missing: requested.length - items.length };
 }
@@ -87,8 +101,16 @@ export async function searchPublicComparison(
   kind: PublicCompareKind,
   query: string,
   window: BuilderWindow,
+  { picker = false }: { picker?: boolean } = {},
 ) {
   if (kind === "builder") {
+    if (picker) {
+      const builders = await searchBuilderIdentities(query);
+      return builders.map((builder): PublicCompareItem => ({
+        ...builderComparisonIdentity(builder, window),
+        metrics: {},
+      }));
+    }
     const builders = await searchBuildersForComparison(query, window);
     return builders.map((builder) => builderCompareItem(builder, window));
   }

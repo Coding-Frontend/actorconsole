@@ -13,6 +13,7 @@ export async function GET(request: Request) {
       kind,
       query,
       parseComparisonWindow(params.get("window")),
+      { picker: params.get("view") === "picker" },
     );
     return NextResponse.json(
       { items },
