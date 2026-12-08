@@ -33,7 +33,7 @@ import {
 } from "./messages";
 import { parseApifyResumeSession } from "./apify-resume";
 import { APIFY_ACCOUNT_CACHE_KEY, cacheApifyAccount, parseCachedApifyAccount } from "./account-cache";
-import { navigateActiveTab } from "./tab-navigation";
+import { navigateActiveTab, openApifyConsoleForApiKey } from "./tab-navigation";
 import { browserPairUrl, createBrowserPairRequest, pollBrowserPair, type BrowserPairRequest } from "./device-pairing";
 import { PairingExpiredError, verifyDeviceAccount } from "./device-session";
 
@@ -42,6 +42,7 @@ type PairedDevice = { token: string; account: ActorConsoleAccount };
 type PendingPair = { challenge: string; tabId: number } & Partial<BrowserPairRequest>;
 type WorkspaceListResponse = { ok?: boolean; data?: ActorConsoleWorkspace[]; error?: { message?: string } };
 const ACCOUNT_MAX_AGE_MS = 30 * 60 * 1_000;
+const apiKeyImports = new Set<string>();
 
 let pendingHandoff: PendingHandoff | null = null;
 let lastResult: HandoffResult | null = null;
@@ -162,10 +163,9 @@ async function deviceWorkspaces(device: PairedDevice, apifyUserId?: string): Pro
   return body.data;
 }
 
-// Runs only after a sidebar action, inside an already open Apify Console tab.
+// Runs only after a sidebar action, inside an Apify Console tab.
 // This follows Console's account-specific authentication and access-key calls.
-// The UI token never leaves the page function; only the API key is returned to
-// the service worker for immediate delivery to ActorConsole.
+// The injected function returns only the API key or an error to the service worker.
 async function readApiKeyInConsole(
   accountId: string,
   personalUserId: string,
@@ -173,6 +173,9 @@ async function readApiKeyInConsole(
   workspaceId: string,
   workspaceName: string,
 ): Promise<{ token?: string; error?: string }> {
+  if (location.origin !== "https://console.apify.com") {
+    return { error: "Apify Console navigated away. Open Apify account and try again." };
+  }
   try {
     const resume = await fetch("https://console-backend.apify.com/public/authentication/resume", {
       method: "POST",
@@ -861,17 +864,18 @@ async function handleMessage(message: unknown, sender: chrome.runtime.MessageSen
     if (!workspace || workspace.connectedAccountId !== selected.id || !workspace.browserSessionConfigured) {
       return { ok: false, error: "Connect this account's Console session to the workspace before importing its API key." };
     }
-    const tabs = await chrome.tabs.query({ url: "https://console.apify.com/*" });
-    const tab = tabs.find((item) => item.active && typeof item.id === "number") ??
-      tabs.find((item) => typeof item.id === "number");
-    if (typeof tab?.id !== "number") {
-      await chrome.tabs.create({ url: apifyConsoleUrl(selected) });
-      return { ok: false, error: "Apify Console opened. Sign in, then select Import API key again." };
+    if (apiKeyImports.has(workspace.id)) {
+      return { ok: false, error: "API key creation is already in progress for this workspace." };
     }
+    apiKeyImports.add(workspace.id);
     let credential: { token?: string; error?: string } | undefined;
     try {
+      const tabId = await openApifyConsoleForApiKey(apifyConsoleUrl(selected));
+      if (tabId === null) {
+        return { ok: false, error: "Could not load Apify Console. Use Open Apify account, sign in if prompted, then try again." };
+      }
       const injected = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
+        target: { tabId },
         world: "MAIN",
         func: readApiKeyInConsole,
         args: [selected.id, account.userId, selected.type, workspace.id, workspace.name],
@@ -904,6 +908,7 @@ async function handleMessage(message: unknown, sender: chrome.runtime.MessageSen
       return { ok: false, error: "Could not import the API key. Reload Apify Console and try again." };
     } finally {
       if (credential) credential.token = "";
+      apiKeyImports.delete(workspace.id);
     }
   }
 

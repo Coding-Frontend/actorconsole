@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DELIVER_COOKIE, GET_STATE, REGISTER_HANDOFF, UNPAIR } from "../src/messages";
+import { DELIVER_COOKIE, GET_STATE, IMPORT_APIFY_API_KEY, REGISTER_HANDOFF, UNPAIR } from "../src/messages";
 
 const account = {
   userId: "member", name: "Member", username: null, email: "member@example.test",
   image: null, expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
 };
 const token = `acx_${"a".repeat(64)}`;
+const queryTabs = vi.fn<(query: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>>();
+const createTab = vi.fn<(options: chrome.tabs.CreateProperties) => Promise<chrome.tabs.Tab>>();
+const getTab = vi.fn<(tabId: number) => Promise<chrome.tabs.Tab>>();
 let local: Record<string, unknown>;
 let session: Record<string, unknown>;
 let listener: (message: unknown, sender: chrome.runtime.MessageSender, reply: (value: unknown) => void) => void;
@@ -36,12 +39,91 @@ beforeEach(async () => {
       onMessage: { addListener: vi.fn((callback) => { listener = callback; }) },
       sendMessage: vi.fn().mockResolvedValue(undefined),
     },
-    tabs: { onRemoved: { addListener: vi.fn() }, sendMessage: vi.fn().mockResolvedValue({ ok: true }) },
+    tabs: {
+      query: queryTabs.mockReset().mockResolvedValue([]),
+      create: createTab.mockReset(),
+      get: getTab.mockReset(),
+      onUpdated: { addListener: vi.fn(), removeListener: vi.fn() },
+      onRemoved: { addListener: vi.fn(), removeListener: vi.fn() },
+      sendMessage: vi.fn().mockResolvedValue({ ok: true }),
+    },
+    scripting: { executeScript: vi.fn() },
   });
   await import("../src/background");
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("workspace API key creation", () => {
+  const message = { type: IMPORT_APIFY_API_KEY, workspaceId: "workspace", apifyAccountId: "organization123" };
+  const consoleUrl = "https://console.apify.com/organization/organization123";
+  const apiKey = "apify_api_fixture_workspace_key";
+  const ready = { id: 23, status: "complete", url: consoleUrl } as chrome.tabs.Tab;
+  const loading = { id: 23, status: "loading", pendingUrl: consoleUrl } as chrome.tabs.Tab;
+
+  beforeEach(() => {
+    session.detectedAccount = {
+      userId: "apifyUser123", observedAt: new Date().toISOString(),
+      selectedAccountId: "organization123", organizations: [{ id: "organization123" }],
+      organizationsStatus: "ready",
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/me")) return Response.json({ ok: true, data: account });
+      if (url.endsWith("/workspaces?apifyUserId=organization123")) {
+        return Response.json({ ok: true, data: [{
+          id: "workspace", name: "Workspace", connectedAccountId: "organization123", browserSessionConfigured: true,
+        }] });
+      }
+      if (url.endsWith("/workspaces/workspace/apify/api-key")) return Response.json({ ok: true });
+      throw new Error(`Unexpected request to ${url}`);
+    }));
+    vi.mocked(chrome.scripting.executeScript).mockImplementation(async () => [{ frameId: 0, result: { token: apiKey } }]);
+  });
+
+  it("opens Console in the background and saves the key on the original click after the tab loads", async () => {
+    createTab.mockResolvedValue(loading);
+    getTab.mockResolvedValue(loading);
+    const result = send(message);
+    await vi.waitFor(() => expect(chrome.tabs.onUpdated.addListener).toHaveBeenCalledOnce());
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: consoleUrl, active: false });
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+    const [onUpdated] = vi.mocked(chrome.tabs.onUpdated.addListener).mock.calls[0];
+    onUpdated(23, { status: "complete" }, { ...ready, url: "https://example.test/" });
+    onUpdated(24, { status: "complete" }, { ...ready, id: 24 });
+    onUpdated(23, { status: "complete" }, ready);
+
+    expect(await result).toEqual({ ok: true });
+    expect(chrome.tabs.onUpdated.removeListener).toHaveBeenCalledWith(onUpdated);
+    expect(chrome.scripting.executeScript).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      target: { tabId: 23 }, world: "MAIN",
+      args: ["organization123", "apifyUser123", "ORGANIZATION", "workspace", "Workspace"],
+    }));
+    expect(fetch).toHaveBeenLastCalledWith("http://localhost:4000/extension-device/workspaces/workspace/apify/api-key",
+      expect.objectContaining({
+        method: "POST", body: JSON.stringify({ token: apiKey, expectedApifyAccountId: "organization123" }),
+      }));
+  });
+
+  it("reuses a loaded Console tab on retry after the first tab closes", async () => {
+    createTab.mockResolvedValue(loading);
+    getTab.mockResolvedValue(loading);
+    const result = send(message);
+    await vi.waitFor(() => expect(chrome.tabs.onRemoved.addListener).toHaveBeenCalledTimes(2));
+    expect(await send(message)).toMatchObject({ ok: false, error: expect.stringContaining("already in progress") });
+    const [onRemoved] = vi.mocked(chrome.tabs.onRemoved.addListener).mock.calls[1];
+    onRemoved(23, { windowId: 1, isWindowClosing: false });
+
+    expect(await result).toMatchObject({ ok: false, error: expect.stringContaining("Could not load Apify Console") });
+    expect(chrome.tabs.onRemoved.removeListener).toHaveBeenCalledWith(onRemoved);
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+
+    queryTabs.mockResolvedValue([ready]);
+    getTab.mockResolvedValue(ready);
+    expect(await send(message)).toEqual({ ok: true });
+    expect(chrome.tabs.create).toHaveBeenCalledOnce();
+    expect(chrome.scripting.executeScript).toHaveBeenCalledOnce();
+  });
+});
 
 describe("extension website connectivity", () => {
   it("verifies the saved pairing and loads workspaces from the direct API", async () => {
