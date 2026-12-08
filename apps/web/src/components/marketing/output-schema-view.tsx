@@ -14,7 +14,7 @@ export function OutputSchemaView({
   fallback: ReactNode;
 }) {
   const actorOutput = asRecord(outputSchema);
-  if (!datasetItemSchema) {
+  if (!datasetItemSchema || Object.keys(datasetItemSchema).length === 0) {
     return actorOutput ? <SchemaCodeView schema={actorOutput} label="Actor output schema" /> : fallback;
   }
 

@@ -85,17 +85,21 @@ describe("PublicActorDocumentation", () => {
     expect(screen.getByRole("region", { name: "Actor output schema" })).toBeTruthy();
   });
 
-  it("shows the Actor output schema when the dataset schema is absent", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
-      ...documentation,
-      outputSchema: { actorOutputSchemaVersion: 1, properties: {} },
-    }));
+  it.each([undefined, {}])(
+    "shows the Actor output schema when the dataset schema is missing or empty (%j)",
+    async (datasetItemSchema) => {
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+        ...documentation,
+        datasetItemSchema,
+        outputSchema: { actorOutputSchemaVersion: 1, properties: {} },
+      }));
 
-    renderDocumentation("output");
+      renderDocumentation("output");
 
-    expect(await screen.findByRole("region", { name: "Actor output schema" })).toBeTruthy();
-    expect(screen.queryByRole("tablist", { name: "Output schema views" })).toBeNull();
-  });
+      expect(await screen.findByRole("region", { name: "Actor output schema" })).toBeTruthy();
+      expect(screen.queryByRole("tablist", { name: "Output schema views" })).toBeNull();
+    },
+  );
 });
 
 function renderDocumentation(
