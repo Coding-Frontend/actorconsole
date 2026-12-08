@@ -64,24 +64,23 @@ export async function loadDefaultDashboard(
     );
 
   const reports = new Map<string, WorkspaceReport | null>();
-  // Keep database concurrency bounded without ever changing the caller's active workspace.
-  for (let index = 0; index < profiles.length; index += 4) {
-    const batch = profiles.slice(index, index + 4);
-    const results = await Promise.allSettled(
-      batch.map((profile) =>
-        loadWorkspaceEarnings({
+  // Each reader takes the next workspace as soon as its current read ends.
+  const pendingProfiles = profiles.values();
+  await Promise.all(Array.from({ length: Math.min(4, profiles.length) }, async () => {
+    for (const { id } of pendingProfiles) {
+      try {
+        reports.set(id, await loadWorkspaceEarnings({
           userId: session.userId,
-          workspaceId: profile.id,
+          workspaceId: id,
           from,
           to,
           billingMonth,
-        }),
-      ),
-    );
-    results.forEach((result, offset) => {
-      reports.set(batch[offset]!.id, result.status === "fulfilled" ? result.value : null);
-    });
-  }
+        }));
+      } catch {
+        reports.set(id, null);
+      }
+    }
+  }));
   if ([...reports.values()].every((report) => report === null))
     throw new AppError(
       "financial_data_unavailable",

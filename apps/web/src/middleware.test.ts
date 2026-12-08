@@ -69,6 +69,16 @@ describe("dashboard workspace middleware", () => {
     expect(response.headers.get(`x-middleware-request-${WORKSPACE_ACCESS_HEADER}`)).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
+  it.each(["/dashboard/default", "/dashboard/default/publishing"])(
+    "defers active workspace access for %s after stripping a supplied decision",
+    async (path) => {
+      vi.stubGlobal("fetch", vi.fn());
+      const response = await middleware(request(path, true));
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get(`x-middleware-request-${WORKSPACE_ACCESS_HEADER}`)).toBe("null");
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
   it("fails closed on an unavailable check and allows recovery", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("unavailable")));
     expect((await middleware(request("/dashboard"))).headers.get("location")).toBe(

@@ -13,17 +13,15 @@ export async function loadFinancialAccountUsage(
   session: Pick<UserSession, "userId" | "businessProfileId">,
 ) {
   const cacheKey = `workspace:${session.businessProfileId ?? session.userId}:apify-usage:v4`;
-  const [cached, persisted] = await Promise.all([
-    cacheGet<Record<string, unknown>>(cacheKey),
-    session.businessProfileId
-      ? db.workspaceFinancialCache.findUnique({
-          where: { businessProfileId: session.businessProfileId },
-          select: { payload: true },
-        })
-      : null,
-  ]);
+  const cached = await cacheGet<Record<string, unknown>>(cacheKey);
   if (cached !== CACHE_MISS) return { accountUsage: cached, stale: false };
 
+  const persisted = session.businessProfileId
+    ? await db.workspaceFinancialCache.findUnique({
+        where: { businessProfileId: session.businessProfileId },
+        select: { payload: true },
+      })
+    : null;
   const accountUsage = (persisted?.payload as Record<string, unknown> | undefined) ?? null;
   if (accountUsage) void cacheSet(cacheKey, accountUsage, 24 * 60 * 60).catch(() => undefined);
   return { accountUsage, stale: true };

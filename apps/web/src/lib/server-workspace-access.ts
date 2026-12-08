@@ -13,7 +13,7 @@ export const getServerWorkspaceAccess = cache(async (): Promise<WorkspaceAccess 
   if (passed) {
     try {
       const access = JSON.parse(passed);
-      if (isWorkspaceAccess(access)) return access;
+      if (access === null || isWorkspaceAccess(access)) return access;
     } catch {
       /* Reload below. */
     }

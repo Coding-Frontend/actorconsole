@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SERVER_API_BASE_URL } from "@/lib/api-base";
+import { isAllWorkspacesPath } from "@actorconsole/shared/default-dashboard";
 import {
   isRestrictedDashboardPath,
   isWorkspaceAccess,
@@ -45,7 +46,10 @@ export default async function middleware(req: NextRequest) {
   const requestHeaders = new Headers(req.headers);
   // Never trust an access decision supplied by a browser.
   requestHeaders.delete(WORKSPACE_ACCESS_HEADER);
-  if (isRestrictedDashboardPath(pathname)) {
+  if (isAllWorkspacesPath(pathname)) {
+    // Account-wide pages can render while the sidebar checks the active workspace.
+    requestHeaders.set(WORKSPACE_ACCESS_HEADER, "null");
+  } else if (isRestrictedDashboardPath(pathname)) {
     try {
       const response = await fetch(`${SERVER_API_BASE_URL}/account/workspace-access`, {
         headers: { cookie: req.headers.get("cookie") ?? "" },

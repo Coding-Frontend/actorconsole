@@ -90,6 +90,28 @@ describe("Default dashboard aggregation", () => {
     expect(result.summary).toMatchObject({ revenueUsd: 20, usageCostUsd: 10, earningsUsd: null });
   });
 
+  it("starts the next workspace when any of the four active reads finishes", async () => {
+    const owned = Array.from({ length: 6 }, (_, index) => ({ id: `w${index}`, name: `Workspace ${index}` }));
+    const pending = new Map<string, (value: ReturnType<typeof data>) => void>();
+    profiles.mockResolvedValue(owned);
+    report.mockImplementation(({ workspaceId }) => new Promise((resolve) => {
+      pending.set(workspaceId, resolve);
+    }));
+
+    const result = loadDefaultDashboard(session, {});
+    await Promise.resolve();
+    expect([...pending.keys()]).toEqual(["w0", "w1", "w2", "w3"]);
+
+    const value = data(10, 2);
+    pending.get("w1")!(value);
+    await Promise.resolve();
+    expect([...pending.keys()]).toEqual(["w0", "w1", "w2", "w3", "w4"]);
+    pending.get("w4")!(value);
+    await Promise.resolve();
+    for (const complete of pending.values()) complete(value);
+    expect((await result).workspaces.map(({ id }) => id)).toEqual(owned.map(({ id }) => id));
+  });
+
   it("keeps available data when one workspace fails and marks partial coverage", async () => {
     report
       .mockRejectedValueOnce(new Error("Database unavailable"))
