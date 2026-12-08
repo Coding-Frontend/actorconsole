@@ -344,6 +344,9 @@ export function DashboardPageHeader({
   status?: ReactNode;
   className?: string;
 }) {
+  const actionClassName =
+    "min-w-0 [&>*]:h-auto [&>*]:min-h-11 [&>*]:w-full [&>*]:whitespace-normal [&>*]:py-2.5 sm:[&>*]:h-10 sm:[&>*]:min-h-0 sm:[&>*]:w-auto sm:[&>*]:whitespace-nowrap sm:[&>*]:py-2";
+
   return (
     <header
       className={cn(
@@ -352,8 +355,8 @@ export function DashboardPageHeader({
       )}
     >
       <span className="absolute inset-y-0 left-0 w-1 bg-signal-orange" aria-hidden="true" />
-      <div className="flex flex-col gap-5 px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-7">
-        <div className="min-w-0 max-w-3xl">
+      <div className="flex flex-wrap items-end justify-between gap-5 px-5 py-5 sm:px-6 lg:px-7">
+        <div className="min-w-0 max-w-3xl flex-[1_1_20rem]">
           {breadcrumbs?.length ? (
             <DashboardBreadcrumbs items={breadcrumbs} className="mb-3" />
           ) : null}
@@ -370,15 +373,15 @@ export function DashboardPageHeader({
         </div>
         {primaryAction || secondaryActions.length ? (
           <div
-            className="flex w-full shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center [&>*]:min-h-11 sm:[&>*]:min-h-0"
+            className="flex w-full max-w-full shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
             aria-label="Page actions"
           >
-            {secondaryActions.length ? <PageActionMenu items={secondaryActions} /> : null}
-            {primaryAction ? (
-              <div className="min-w-0 [&>*]:h-auto [&>*]:min-h-11 [&>*]:w-full [&>*]:whitespace-normal [&>*]:py-3 sm:[&>*]:h-10 sm:[&>*]:min-h-0 sm:[&>*]:w-auto sm:[&>*]:whitespace-nowrap sm:[&>*]:py-2">
-                {primaryAction}
+            {secondaryActions.length ? (
+              <div className={actionClassName}>
+                <PageActionMenu items={secondaryActions} />
               </div>
             ) : null}
+            {primaryAction ? <div className={actionClassName}>{primaryAction}</div> : null}
           </div>
         ) : null}
       </div>

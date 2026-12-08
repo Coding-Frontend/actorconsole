@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ExternalLink, PlayCircle, Search, Star, Users } from "lucide-react";
 import { BuilderProfileChart } from "@/components/marketing/builder-profile-chart";
 import { BuilderActorViewToggle } from "@/components/marketing/builder-actor-view-toggle";
+import { CatalogDetailHeader } from "@/components/marketing/catalog-detail-header";
 import { PublicCompareButton } from "@/components/comparison/public-comparison-provider";
 import {
   actorCompareItem,
@@ -182,58 +183,69 @@ export default async function BuilderProfilePage({
             </div>
 
             <div className="mt-6 border border-border bg-card p-5 shadow-card sm:p-8 lg:p-10">
-              <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:justify-between">
-                <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-start">
-                  <Avatar className="h-20 w-20 border border-border bg-muted sm:h-24 sm:w-24">
-                    {profile.pictureUrl ? <AvatarImage src={profile.pictureUrl} alt="" /> : null}
-                    <AvatarFallback className="font-mono text-xl">
-                      {initials(displayName)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="type-kicker text-signal-orange">Apify builder</p>
-                    <h1 className="font-display-tight mt-3 break-words text-4xl sm:text-5xl lg:text-6xl">
-                      {displayName}
-                    </h1>
-                    <p className="mt-2 font-mono text-sm text-muted-foreground">
-                      @{profile.username}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {BUILDER_WINDOWS.map((days) => (
-                    <Button
-                      key={days}
-                      variant={window === days ? "default" : "outline"}
-                      size="sm"
-                      asChild
+              <CatalogDetailHeader
+                actions={
+                  <>
+                    <div
+                      role="group"
+                      aria-label="Reporting period"
+                      className="grid w-full grid-cols-3 gap-1 sm:w-auto sm:gap-2"
                     >
-                      <Link
-                        href={actorPageHref(
-                          profile.username,
-                          days,
-                          1,
-                          profile.actorFilters,
-                          actorView,
-                        )}
-                      >
-                        {days} days
-                      </Link>
-                    </Button>
-                  ))}
-                  {profile.isAvailable !== false ? (
-                    <Button variant="outline" size="sm" asChild>
-                      <a href={profile.apifyUrl} target="_blank" rel="noreferrer">
-                        View on Apify
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </Button>
-                  ) : null}
-                  {profile.isAvailable !== false ? (
-                    <PublicCompareButton item={builderCompareItem(profile, window)} />
-                  ) : null}
+                      {BUILDER_WINDOWS.map((days) => (
+                        <Button
+                          key={days}
+                          variant={window === days ? "default" : "outline"}
+                          size="sm"
+                          className="px-1 sm:px-4"
+                          asChild
+                        >
+                          <Link
+                            href={actorPageHref(
+                              profile.username,
+                              days,
+                              1,
+                              profile.actorFilters,
+                              actorView,
+                            )}
+                          >
+                            {days} days
+                          </Link>
+                        </Button>
+                      ))}
+                    </div>
+                    {profile.isAvailable !== false ? (
+                      <>
+                        <Button variant="outline" size="sm" className="max-sm:flex-1" asChild>
+                          <a href={profile.apifyUrl} target="_blank" rel="noreferrer">
+                            View on Apify
+                            <ExternalLink />
+                          </a>
+                        </Button>
+                        <PublicCompareButton
+                          item={builderCompareItem(profile, window)}
+                          className="max-sm:flex-1"
+                        />
+                      </>
+                    ) : null}
+                  </>
+                }
+              >
+                <Avatar className="h-20 w-20 shrink-0 border border-border bg-muted sm:h-24 sm:w-24">
+                  {profile.pictureUrl ? <AvatarImage src={profile.pictureUrl} alt="" /> : null}
+                  <AvatarFallback className="font-mono text-xl">
+                    {initials(displayName)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="type-kicker text-signal-orange">Apify builder</p>
+                  <h1 className="font-display-tight mt-3 break-words text-4xl sm:text-5xl lg:text-6xl">
+                    {displayName}
+                  </h1>
+                  <p className="mt-2 font-mono text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                    @{profile.username}
+                  </p>
                 </div>
-              </div>
+              </CatalogDetailHeader>
 
               {profile.isAvailable === false ? (
                 <p role="status" className="mt-8 border-t border-border pt-7 text-sm">
@@ -430,7 +442,7 @@ export default async function BuilderProfilePage({
               <div
                 className={
                   actorView === "grid"
-                    ? "mt-6 grid gap-5 lg:grid-cols-2"
+                    ? "mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2"
                     : "mt-6 divide-y border border-border bg-card shadow-card"
                 }
               >
@@ -443,7 +455,7 @@ export default async function BuilderProfilePage({
                       className={
                         actorView === "grid"
                           ? "group flex min-h-64 flex-col border border-border bg-card p-5 shadow-card sm:p-6"
-                          : "group grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-6"
+                          : "group grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto]"
                       }
                     >
                       <div className="flex items-start gap-4">
@@ -458,7 +470,7 @@ export default async function BuilderProfilePage({
                             href={actor.internalUrl}
                             className="group/link inline-flex max-w-full items-start gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <h3 className="line-clamp-2 text-lg font-semibold leading-snug group-hover/link:text-signal-blue">
+                            <h3 className="line-clamp-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover/link:text-signal-blue">
                               {actor.title}
                             </h3>
                             <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover/link:translate-x-1" />
@@ -481,7 +493,7 @@ export default async function BuilderProfilePage({
                         className={
                           actorView === "grid"
                             ? "mt-auto grid grid-cols-3 gap-4 pt-6"
-                            : "grid grid-cols-3 gap-4 sm:col-start-2 sm:row-start-1 sm:w-72"
+                            : "grid grid-cols-3 gap-4 lg:col-start-2 lg:row-start-1 lg:w-72"
                         }
                       >
                         <ActorMetric
@@ -504,7 +516,7 @@ export default async function BuilderProfilePage({
                           }
                         />
                       </div>
-                      <div className="sm:col-span-2">
+                      <div className={actorView === "list" ? "lg:col-span-2" : undefined}>
                         <p className="mb-2 text-xs text-muted-foreground">
                           Est. monthly creator revenue
                         </p>
@@ -518,25 +530,27 @@ export default async function BuilderProfilePage({
                       <div
                         className={
                           actorView === "grid"
-                            ? "mt-5 flex flex-wrap items-center gap-4 border-t border-border pt-4 text-xs font-semibold"
-                            : "flex flex-wrap items-center gap-4 border-t border-border pt-4 text-xs font-semibold sm:col-span-2"
+                            ? "mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4"
+                            : "flex flex-wrap items-center gap-2 border-t border-border pt-4 lg:col-span-2"
                         }
                       >
-                        <Link href={actor.internalUrl} className="text-signal-blue hover:underline">
-                          View Actor details
-                        </Link>
+                        <Button variant="ghost" size="sm" className="px-2 text-signal-blue" asChild>
+                          <Link href={actor.internalUrl}>View Actor details</Link>
+                        </Button>
                         <PublicCompareButton
                           item={actorCompareItem(profile.username, actor, window)}
                         />
-                        <a
-                          href={actor.apifyUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="px-2 text-muted-foreground"
+                          asChild
                         >
-                          View on Apify
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                          <a href={actor.apifyUrl} target="_blank" rel="noreferrer">
+                            View on Apify
+                            <ExternalLink />
+                          </a>
+                        </Button>
                       </div>
                     </article>
                   );

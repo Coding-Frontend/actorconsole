@@ -2,6 +2,7 @@ import { Skeleton, SkeletonChart } from "@/components/ui/skeleton";
 import { PublicGridSection } from "./public-grid-section";
 import { SkeletonLines } from "./page-skeleton";
 import { HomeGridSection } from "./home-grid";
+import { CatalogDetailHeader } from "./catalog-detail-header";
 
 function IntroSkeleton({
   breadcrumb = false,
@@ -273,19 +274,33 @@ export function CatalogDetailSkeleton({ kind }: { kind: "builder" | "actor" }) {
       <PublicGridSection>
         <div aria-hidden="true">
           <Skeleton className="mb-8 h-3 w-48" />
-          <div className="flex flex-col justify-between gap-6 sm:flex-row">
-            <div className="flex min-w-0 items-center gap-4">
-              <Skeleton className="h-20 w-20 shrink-0 rounded-lg" />
-              <div className="min-w-0 space-y-3">
-                <Skeleton className="h-9 w-64" />
-                <Skeleton className="h-4 w-40" />
-              </div>
+          <CatalogDetailHeader
+            actions={
+              <>
+                {kind === "builder" ? (
+                  <div className="grid w-full grid-cols-3 gap-1 sm:w-auto sm:gap-2">
+                    {Array.from({ length: 3 }, (_, index) => (
+                      <Skeleton key={index} className="h-9 sm:w-20" />
+                    ))}
+                  </div>
+                ) : null}
+                <Skeleton className={kind === "builder" ? "h-9 w-36" : "h-10 w-32"} />
+                <Skeleton className={kind === "builder" ? "h-9 w-28" : "h-10 w-40"} />
+              </>
+            }
+          >
+            <Skeleton
+              className={
+                kind === "builder"
+                  ? "h-20 w-20 shrink-0 rounded-full sm:h-24 sm:w-24"
+                  : "h-24 w-24 shrink-0 rounded-2xl sm:h-28 sm:w-28"
+              }
+            />
+            <div className="w-full min-w-0 max-w-64 space-y-3">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-4 w-40 max-w-full" />
             </div>
-            <div className="flex flex-wrap gap-3">
-              <Skeleton className="h-10 w-32" />
-              <Skeleton className="h-10 w-32" />
-            </div>
-          </div>
+          </CatalogDetailHeader>
           <SkeletonLines className="mt-6 max-w-3xl" />
           <div
             className={`border-border mt-8 grid grid-cols-2 gap-px overflow-hidden border sm:grid-cols-3 ${kind === "builder" ? "xl:grid-cols-7" : "xl:grid-cols-6"}`}

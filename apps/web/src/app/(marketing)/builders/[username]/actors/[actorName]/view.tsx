@@ -8,6 +8,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CatalogDetailHeader } from "@/components/marketing/catalog-detail-header";
 import { HomeGridCell, HomeGridRow, HomeGridSection } from "@/components/marketing/home-grid";
 import { ObservedMetricBarChart } from "@/components/marketing/observed-metric-bar-chart";
 import { PublicActorDocumentation } from "@/components/marketing/public-actor-documentation";
@@ -111,54 +112,66 @@ export default async function BuilderActorPage({
         <HomeGridRow>
           <HomeGridCell className="col-span-12 px-6 py-8 sm:px-8 sm:py-10 lg:p-12">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <Button variant="ghost" size="sm" asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-auto min-h-9 max-w-full whitespace-normal text-left"
+                asChild
+              >
                 <Link href={`/builders/${encodeURIComponent(actor.username)}?window=${window}`}>
                   <ArrowLeft className="h-4 w-4" />
-                  {actor.ownerName ?? `@${actor.username}`}
+                  <span className="[overflow-wrap:anywhere]">
+                    {actor.ownerName ?? `@${actor.username}`}
+                  </span>
                 </Link>
               </Button>
-              <p className="font-mono text-xs text-muted-foreground">
+              <p className="min-w-0 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 Catalog ID {actor.apifyActorId}
               </p>
             </div>
 
             <div className="mt-6 border border-border bg-card p-5 shadow-card sm:p-8 lg:p-10">
-              <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:justify-between">
-                <div className="flex min-w-0 flex-col gap-5 sm:flex-row">
-                  <Avatar className="h-24 w-24 shrink-0 rounded-2xl border border-border bg-muted sm:h-28 sm:w-28">
-                    {actor.pictureUrl ? <AvatarImage src={actor.pictureUrl} alt="" /> : null}
-                    <AvatarFallback className="rounded-2xl font-mono text-xl">
-                      {initials(actor.title)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="type-kicker text-signal-orange">
-                      {actor.isAvailable === false ? "Archived Apify Actor" : "Public Apify Actor"}
-                    </p>
-                    <h1 className="font-display-tight mt-3 max-w-5xl break-words text-4xl leading-[.98] sm:text-5xl lg:text-6xl">
-                      {actor.title}
-                    </h1>
-                    <p className="mt-3 font-mono text-sm text-muted-foreground">
-                      {actor.username}/{actor.name}
-                    </p>
-                    <p className="mt-5 max-w-4xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                      {actor.description ??
-                        "This Actor does not currently expose a public Store description."}
-                    </p>
-                  </div>
+              <CatalogDetailHeader
+                actions={
+                  actor.isAvailable !== false ? (
+                    <>
+                      <PublicCompareButton
+                        item={actorCompareItem(actor.username, actor, window)}
+                        size="default"
+                        className="max-sm:flex-1"
+                      />
+                      <Button className="max-sm:flex-1" asChild>
+                        <a href={actor.apifyUrl} target="_blank" rel="noreferrer">
+                          Open on Apify
+                          <ExternalLink />
+                        </a>
+                      </Button>
+                    </>
+                  ) : null
+                }
+              >
+                <Avatar className="h-24 w-24 shrink-0 rounded-2xl border border-border bg-muted sm:h-28 sm:w-28">
+                  {actor.pictureUrl ? <AvatarImage src={actor.pictureUrl} alt="" /> : null}
+                  <AvatarFallback className="rounded-2xl font-mono text-xl">
+                    {initials(actor.title)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="type-kicker text-signal-orange">
+                    {actor.isAvailable === false ? "Archived Apify Actor" : "Public Apify Actor"}
+                  </p>
+                  <h1 className="font-display-tight mt-3 max-w-5xl break-words text-4xl leading-[.98] sm:text-5xl lg:text-6xl">
+                    {actor.title}
+                  </h1>
+                  <p className="mt-3 font-mono text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                    {actor.username}/{actor.name}
+                  </p>
+                  <p className="mt-5 max-w-4xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+                    {actor.description ??
+                      "This Actor does not currently expose a public Store description."}
+                  </p>
                 </div>
-                {actor.isAvailable !== false ? (
-                  <div className="flex flex-wrap gap-2">
-                    <PublicCompareButton item={actorCompareItem(actor.username, actor, window)} />
-                    <Button asChild>
-                      <a href={actor.apifyUrl} target="_blank" rel="noreferrer">
-                        Open on Apify
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
+              </CatalogDetailHeader>
 
               {actor.isAvailable === false ? (
                 <p role="status" className="mt-8 border-t border-border pt-5 text-sm">

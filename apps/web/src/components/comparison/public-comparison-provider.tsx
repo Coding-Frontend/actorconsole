@@ -13,7 +13,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { GitCompareArrows, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   publicComparisonHref,
   type PublicCompareItem,
@@ -202,9 +202,11 @@ export function PublicComparisonProvider({ children }: { children: ReactNode }) 
 export function PublicCompareButton({
   item,
   className,
+  size = "sm",
 }: {
   item: PublicCompareItem;
   className?: string;
+  size?: ButtonProps["size"];
 }) {
   const context = useContext(PublicComparisonContext);
   if (!context) return null;
@@ -212,13 +214,13 @@ export function PublicCompareButton({
   return (
     <Button
       type="button"
-      size="sm"
+      size={size}
       variant={selected ? "secondary" : "outline"}
       className={className}
       onClick={() => context.add(item)}
       aria-label={`${selected ? "Open comparison for" : "Compare"} ${item.title}`}
     >
-      <GitCompareArrows className="mr-1.5 h-4 w-4" /> {selected ? "In comparison" : "Compare"}
+      <GitCompareArrows /> {selected ? "In comparison" : "Compare"}
     </Button>
   );
 }
