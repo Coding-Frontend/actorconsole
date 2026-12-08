@@ -23,6 +23,10 @@
       "types": "./dist/default-dashboard.d.ts",
       "import": "./dist/default-dashboard.js"
     },
+    "./dashboard-performance": {
+      "types": "./dist/dashboard-performance.d.ts",
+      "import": "./dist/dashboard-performance.js"
+    },
     "./actor-earnings": {
       "types": "./dist/actor-earnings.d.ts",
       "import": "./dist/actor-earnings.js"

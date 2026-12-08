@@ -56,7 +56,7 @@ export function PublishingOverview({ payload }: { payload: PublishingOverviewPay
       />
       {error && <Alert tone="danger">{error}</Alert>}
       <Card>
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-4 sm:p-5" data-dashboard-data="publishing" data-workspace-count={payload.workspaces.length}>
           <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
             {(
               [

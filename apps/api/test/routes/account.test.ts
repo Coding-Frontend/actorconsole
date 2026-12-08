@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onErrorHandler } from "../../src/middleware/error.js";
-import { encrypt, hashRecoveryCode, totpCode } from "@actorconsole/shared";
+import { encrypt, hashRecoveryCode, metricsText, resetMetrics, totpCode } from "@actorconsole/shared";
 
 /**
  * Tests for /account/* — profile, sessions, api-keys, export, delete.
@@ -121,6 +121,17 @@ function buildApp() {
 }
 
 describe("account", () => {
+  it("accepts bounded dashboard timings and rejects routes containing private identifiers", async () => {
+    resetMetrics();
+    const payload = { route: "/dashboard/default", mode: "direct", samples: [{ stage: "data", ms: 1490, workspaces: "6+" }] };
+    const report = (route: string) => buildApp().request("/dashboard-timing", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, route }),
+    });
+    expect((await report(payload.route)).status).toBe(204);
+    expect((await report("/dashboard/actors/private-identifier")).status).toBe(400);
+    expect(metricsText()).toContain('actorconsole_dashboard_visible_seconds_sum{mode="direct",route="/dashboard/default",stage="data",workspaces="6+"} 1.49');
+    expect(metricsText()).not.toContain("private-identifier");
+  });
   describe("owner-only security operations", () => {
     afterEach(() => {
       mockSession.authMethod = "session";

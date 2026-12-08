@@ -1141,7 +1141,7 @@ export function ActorsWorkspace({
         </div>
       </div>
 
-      <section aria-busy={loading} aria-live="polite">
+      <section aria-busy={loading} aria-live="polite" data-dashboard-data={!loading && !error ? "actors" : undefined}>
         {loading ? (
           view === "list" ? (
             <ActorsTableSkeleton />

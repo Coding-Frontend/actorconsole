@@ -29,6 +29,7 @@ import { WorkspaceApifyConnectionProvider } from "./workspace-apify-connection-c
 import { WorkspaceUpgradeScreen } from "./workspace-upgrade-screen";
 import type { MimicStatus } from "@/lib/impersonation";
 import { isAllWorkspacesPath } from "@actorconsole/shared/default-dashboard";
+import { DashboardPerformance } from "./dashboard-performance";
 
 export function DashboardShell({
   children,
@@ -181,7 +182,8 @@ export function DashboardShell({
       value={{ access, loading: accessLoading, error: accessError, refresh: loadNavigationStatus }}
     >
       <WorkspaceApifyConnectionProvider workspaceId={defaultView ? null : activeWorkspaceId}>
-        <div className="app-shell flex min-h-dvh w-full min-w-0 bg-background">
+        <div data-dashboard-shell className="app-shell flex min-h-dvh w-full min-w-0 bg-background">
+          <DashboardPerformance pathname={pathname} />
           <DashboardSidebar
             mobileOpen={sidebarOpen}
             onMobileClose={() => setSidebarOpen(false)}

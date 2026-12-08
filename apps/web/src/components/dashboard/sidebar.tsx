@@ -401,7 +401,7 @@ export function DashboardSidebar({
 
   return (
     <>
-      <aside className="border-border/80 bg-card sticky top-0 hidden h-dvh w-[248px] min-w-0 shrink-0 basis-[248px] border-r md:flex md:flex-col">
+      <aside data-dashboard-navigation className="border-border/80 bg-card sticky top-0 hidden h-dvh w-[248px] min-w-0 shrink-0 basis-[248px] border-r md:flex md:flex-col">
         {sidebarContent(false)}
       </aside>
 
@@ -413,7 +413,7 @@ export function DashboardSidebar({
         desktopQuery="(min-width: 768px)"
         className="w-[280px] md:hidden"
       >
-        {sidebarContent(true)}
+        <div className="contents" data-dashboard-navigation>{sidebarContent(true)}</div>
       </NavigationDrawer>
     </>
   );

@@ -14,6 +14,13 @@ import { loadDefaultDashboard } from "../lib/default-dashboard.js";
 import { loadPublishingOverview } from "../lib/publishing-overview.js";
 import { consumeTwoFactorRecoveryCode } from "../lib/two-factor-recovery.js";
 import { checkRateLimit } from "../lib/rate-limit";
+import {
+  DASHBOARD_TIMING_MAX_MS,
+  dashboardTimingModes,
+  dashboardTimingRoutes,
+  dashboardTimingStages,
+  dashboardWorkspaceSizeBuckets,
+} from "@actorconsole/shared/dashboard-performance";
 import { ApifyClientError, getApifyAccountIdentity } from "@actorconsole/apify";
 import { createHash, randomBytes } from "node:crypto";
 import { integerQuery, limitQuery } from "../lib/query.js";
@@ -33,6 +40,7 @@ import {
   totpUri,
   verifyTotpCode,
   matchedTotpCounter,
+  observeMetric,
 } from "@actorconsole/shared";
 import type { McpCapability } from "@actorconsole/shared";
 import type { AppEnv } from "../app.js";
@@ -162,6 +170,27 @@ export const accountRoutes = new Hono<AppEnv>()
         to: c.req.query("to"),
       }),
     });
+  })
+
+  .post("/dashboard-timing", zValidator("json", z.object({
+    route: z.enum(dashboardTimingRoutes),
+    mode: z.enum(dashboardTimingModes),
+    samples: z.array(z.object({
+      stage: z.enum(dashboardTimingStages),
+      ms: z.number().int().min(0).max(DASHBOARD_TIMING_MAX_MS),
+      workspaces: z.enum(dashboardWorkspaceSizeBuckets).optional(),
+    })).min(1).max(dashboardTimingStages.length),
+  })), async (c) => {
+    const session = c.get("session");
+    if (session.authMethod === "api-key") return c.body(null, 403);
+    const rate = await checkRateLimit(`dashboard-timing:${session.userId}`, { windowMs: 60_000, max: 60 });
+    if (!rate.allowed) return c.body(null, 429);
+    const { route, mode, samples } = c.req.valid("json");
+    for (const { stage, ms, workspaces } of samples) {
+      observeMetric("actorconsole_dashboard_visible_seconds", ms / 1000, { route, mode, stage, workspaces },
+        [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8, 12, 15, 20, 30, 45]);
+    }
+    return c.body(null, 204);
   })
 
   // ==================== Apify identity preview ====================
