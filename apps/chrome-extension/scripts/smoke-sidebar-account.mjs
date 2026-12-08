@@ -142,9 +142,28 @@ try {
         state.onMessage({ type: "REGISTER_HANDOFF" });
       }, { workspaceId, handoffId });
     if (mode === "graph") {
+      await page.locator("#view-graph").click();
+      await page.locator(".react-flow__controls-fitview").click();
+      const workspaceDot = page.locator(".flow-node--workspace .react-flow__handle.source.connectable");
+      const accountDot = page.locator(".flow-node--account .react-flow__handle.target.connectable");
+      for (const [from, to] of [[workspaceDot, accountDot], [accountDot, workspaceDot]]) {
+        const start = await from.boundingBox();
+        const end = await to.boundingBox();
+        if (!start || !end) throw new Error("The graph connection dots are unavailable.");
+        await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 12 });
+        await page.locator(".react-flow__connection-path").waitFor({ state: "visible" });
+        await page.mouse.up();
+        await connect.waitFor({ state: "visible" });
+        if ((await page.locator("#box-connection-workspace").textContent()) !== "Primary workspace" ||
+            (await page.locator("#box-connection-account").textContent()) !== "Apify User") {
+          throw new Error("Dragging between the graph dots did not review the selected pair.");
+        }
+        await page.locator("#close-connection-dialog").click();
+      }
       // A website request can show the existing connection dialog, but cannot
       // request permission or read cookies before the sidebar click.
-      await page.locator("#view-graph").click();
       await register();
     } else {
       await page.locator("#workspaces-list .workspace-manage").first().click();
@@ -234,7 +253,7 @@ try {
   await page.locator("#welcome-unpair").click();
   await page.waitForFunction(() => document.getElementById("welcome-saved-account").hidden);
   if (errors.length) throw new Error(errors.join("\n"));
-  process.stdout.write("Sidebar account, automatic handoff after Connect, permission denial and retry, stale snapshot recovery, completion, diagnostics, and sign-out passed.\n");
+  process.stdout.write("Sidebar account, dragging graph links, automatic handoff after Connect, permission denial and retry, stale snapshot recovery, completion, diagnostics, and sign-out passed.\n");
 } finally {
   await browser.close();
 }

@@ -299,10 +299,9 @@ body[data-view="box"] main { max-width: 540px; }
 .legend-line.proposed { border-color: var(--actor); border-top-style: dashed; }
 
 /* Horizontal connection canvas */
-.graph-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 18px; }
+.graph-heading { margin-top: 18px; }
 .graph-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; line-height: 1.2; }
 .graph-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.graph-heading > span { flex: none; padding: 4px 8px; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); color: var(--subtle); font-size: 11px; font-weight: 700; }
 .graph-summary { margin: 9px 0 11px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .connection-graph { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fafaf8; }
 .connection-flow-root { position: relative; width: 100%; height: clamp(430px, calc(100dvh - 190px), 680px); min-height: 430px; }
@@ -342,11 +341,16 @@ body[data-view="box"] main { max-width: 540px; }
 .flow-node-action { min-height: 30px; margin-top: 9px; padding: 4px 0 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--actor); font-size: 11px; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .flow-node-action:hover { text-decoration-color: currentColor; }
 .flow-node--apify .flow-node-action { color: #a9471e; }
-.connection-flow-root .react-flow__handle { width: 10px; height: 10px; border: 2px solid var(--paper); background: #929691; }
-.connection-flow-root .flow-node--actor .react-flow__handle { background: var(--actor); }
-.connection-flow-root .flow-node--apify .react-flow__handle { background: var(--apify); }
-.connection-flow-root .flow-node[data-tone="linked"] .react-flow__handle { background: var(--success); }
-.connection-flow-root .flow-node[data-tone="attention"] .react-flow__handle { background: var(--warning); }
+.connection-flow-root .flow-node--actor { --flow-handle-color: var(--actor); }
+.connection-flow-root .flow-node--apify { --flow-handle-color: var(--apify); }
+.connection-flow-root .flow-node[data-tone="linked"] { --flow-handle-color: var(--success); }
+.connection-flow-root .flow-node[data-tone="attention"] { --flow-handle-color: var(--warning); }
+.connection-flow-root .react-flow__handle { width: 10px; height: 10px; border: 2px solid var(--paper); background: var(--flow-handle-color, #929691); }
+.connection-flow-root .react-flow__handle.connectable { width: 32px; height: 36px; border: 0; background: transparent; }
+.connection-flow-root .react-flow__handle.connectable::after { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border: 2px solid var(--paper); border-radius: 50%; background: var(--flow-handle-color, var(--actor)); }
+.connection-flow-root .react-flow__handle.connectable:is(:hover, .connectingfrom, .valid)::after { box-shadow: 0 0 0 3px var(--actor-wash); }
+.connection-flow-root .react-flow__handle.valid::after { background: var(--success); }
+.connection-flow-root .react-flow__connection-path { stroke: var(--actor); stroke-width: 2.5; stroke-dasharray: 5 4; }
 .connection-flow-root .react-flow__edge-path { stroke-width: 2; stroke-linecap: round; }
 .connection-flow-root .flow-edge--actor .react-flow__edge-path { stroke: var(--actor); stroke-width: 2.6; opacity: .68; }
 .connection-flow-root .flow-edge--apify .react-flow__edge-path { stroke: var(--apify); stroke-width: 2.6; opacity: .72; }

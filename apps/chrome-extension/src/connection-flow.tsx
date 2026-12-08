@@ -71,6 +71,8 @@ export type ConnectionFlowProps = {
 const nodeTypes = { entity: FlowEntityNode };
 const ROW_GAP = 132;
 const FIRST_ROW_Y = 94;
+const WORKSPACE_NODE_PREFIX = "workspace:";
+const APIFY_ACCOUNT_NODE_PREFIX = "account:";
 
 export function ConnectionFlow(props: ConnectionFlowProps) {
   const { nodes, edges } = useMemo(() => buildFlow(props), [
@@ -97,7 +99,13 @@ export function ConnectionFlow(props: ConnectionFlowProps) {
       maxZoom={1.45}
       defaultViewport={{ x: 16, y: 22, zoom: 0.86 }}
       nodesDraggable={false}
-      nodesConnectable={false}
+      connectOnClick={false}
+      isValidConnection={({ source, target }) =>
+        source.startsWith(WORKSPACE_NODE_PREFIX) && target.startsWith(APIFY_ACCOUNT_NODE_PREFIX)
+      }
+      onConnect={({ source, target }) => {
+        props.onConnectionManage(source.slice(WORKSPACE_NODE_PREFIX.length), target.slice(APIFY_ACCOUNT_NODE_PREFIX.length));
+      }}
       elementsSelectable
       panOnDrag
       panOnScroll
@@ -126,7 +134,7 @@ export function ConnectionFlow(props: ConnectionFlowProps) {
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#c8cbc5" />
       <Controls position="top-right" showInteractive={false} aria-label="Connection map zoom controls" />
       <Panel position="top-left" className="flow-help">
-        Drag to move <span aria-hidden="true">·</span> Scroll to zoom
+        Drag canvas to pan <span aria-hidden="true">·</span> Scroll to zoom
       </Panel>
     </ReactFlow>
   );
@@ -193,7 +201,7 @@ function buildFlow(props: ConnectionFlowProps): { nodes: EntityNode[]; edges: Co
       ? accountById.get(workspace.connectedAccountId)?.name ?? workspace.apifyUsername ?? "Saved account"
       : "No Apify account";
     nodes.push({
-      id: `workspace:${workspace.id}`,
+      id: `${WORKSPACE_NODE_PREFIX}${workspace.id}`,
       type: "entity",
       position: { x: 250, y: FIRST_ROW_Y + index * ROW_GAP },
       data: {
@@ -212,7 +220,7 @@ function buildFlow(props: ConnectionFlowProps): { nodes: EntityNode[]; edges: Co
     edges.push({
       id: `actor:${workspace.id}`,
       source: "actor-root",
-      target: `workspace:${workspace.id}`,
+      target: `${WORKSPACE_NODE_PREFIX}${workspace.id}`,
       type: "default",
       className: "flow-edge flow-edge--actor",
       selectable: false,
@@ -226,7 +234,7 @@ function buildFlow(props: ConnectionFlowProps): { nodes: EntityNode[]; edges: Co
     const hasVerified = links.some((workspace) => connectionTone(workspace, props.checks) === "linked");
     const typeLabel = choice.type === "PERSONAL" ? "Personal" : choice.type === "ORGANIZATION" ? "Organization" : "Saved account";
     nodes.push({
-      id: `account:${choice.id}`,
+      id: `${APIFY_ACCOUNT_NODE_PREFIX}${choice.id}`,
       type: "entity",
       position: { x: 620, y: FIRST_ROW_Y + index * ROW_GAP },
       data: {
@@ -243,7 +251,7 @@ function buildFlow(props: ConnectionFlowProps): { nodes: EntityNode[]; edges: Co
     });
     edges.push({
       id: `apify:${choice.id}`,
-      source: `account:${choice.id}`,
+      source: `${APIFY_ACCOUNT_NODE_PREFIX}${choice.id}`,
       target: "apify-root",
       type: "default",
       className: "flow-edge flow-edge--apify",
@@ -276,8 +284,8 @@ function buildFlow(props: ConnectionFlowProps): { nodes: EntityNode[]; edges: Co
     const tone = connectionTone(workspace, props.checks);
     edges.push({
       id: `connection:${workspace.id}:${workspace.connectedAccountId}`,
-      source: `workspace:${workspace.id}`,
-      target: `account:${workspace.connectedAccountId}`,
+      source: `${WORKSPACE_NODE_PREFIX}${workspace.id}`,
+      target: `${APIFY_ACCOUNT_NODE_PREFIX}${workspace.connectedAccountId}`,
       type: "default",
       className: `flow-edge flow-edge--connection flow-edge--${tone}`,
       interactionWidth: 22,
@@ -298,12 +306,22 @@ function buildFlow(props: ConnectionFlowProps): { nodes: EntityNode[]; edges: Co
 function FlowEntityNode({ data, selected }: NodeProps<EntityNode>) {
   const canReceive = data.kind !== "actor";
   const canSend = data.kind !== "apify";
+  const isAccount = data.kind === "account";
+  const isWorkspace = data.kind === "workspace";
   const status = data.status ? (
     <span className="flow-node-status" title={data.status}><i aria-hidden="true" /><span>{data.status}</span></span>
   ) : null;
   return (
     <div className={`flow-node flow-node--${data.kind}${selected ? " is-selected" : ""}`} data-tone={data.tone ?? "neutral"}>
-      {canReceive ? <Handle type="target" position={Position.Left} isConnectable={false} /> : null}
+      {canReceive ? (
+        <Handle
+          type="target"
+          position={Position.Left}
+          isConnectable={isAccount}
+          title={isAccount ? "Drag to a workspace dot" : undefined}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
       <div className="flow-node-heading">
         <span className="flow-node-icon" aria-hidden="true">{nodeIcon(data.kind, data.accountType)}</span>
         <span className="flow-node-copy">
@@ -311,7 +329,7 @@ function FlowEntityNode({ data, selected }: NodeProps<EntityNode>) {
           <small>{data.detail}</small>
         </span>
       </div>
-      {data.kind === "workspace" ? (
+      {isWorkspace ? (
         <div className="flow-node-footer">
           {status}
           {data.actionLabel && data.onAction ? (
@@ -330,7 +348,7 @@ function FlowEntityNode({ data, selected }: NodeProps<EntityNode>) {
           ) : null}
         </div>
       ) : status}
-      {data.kind !== "workspace" && data.actionLabel && data.onAction ? (
+      {!isWorkspace && data.actionLabel && data.onAction ? (
         <button
           type="button"
           className="flow-node-action nodrag nopan"
@@ -342,7 +360,15 @@ function FlowEntityNode({ data, selected }: NodeProps<EntityNode>) {
           {data.actionLabel}
         </button>
       ) : null}
-      {canSend ? <Handle type="source" position={Position.Right} isConnectable={false} /> : null}
+      {canSend ? (
+        <Handle
+          type="source"
+          position={Position.Right}
+          isConnectable={isWorkspace}
+          title={isWorkspace ? "Drag to an Apify account dot" : undefined}
+          onClick={(event) => event.stopPropagation()}
+        />
+      ) : null}
     </div>
   );
 }

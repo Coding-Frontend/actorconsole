@@ -70,8 +70,10 @@ account currently selected in the sidebar when the extension authorizes it.
 If a workspace has an API key with an unidentified target, the sidebar opens that
 workspace's ActorConsole settings so you can update the key before connecting it.
 Expired or missing browser sessions can be reconnected from the connection review.
-The connection map supports selecting a workspace and Apify account to connect, selecting a
-saved line to check or reconnect, and disconnecting a workspace. Disconnect removes
+Drag between a workspace dot and an Apify account dot to review the pair, then choose
+**Connect account** to start the connection. The workspace's **Manage connection** button
+also opens the account picker or the saved connection. Select a saved line to check,
+reconnect, or disconnect the workspace. Disconnect removes
 that workspace's saved Apify credentials, including its API key, after confirmation.
 The **Add workspace** action works with or without an Apify session; the optional
 connect-after-create choice opens the ActorConsole handoff.
