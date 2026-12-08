@@ -57,8 +57,8 @@ export function WorkspaceApifySetup({
       aria-label="Apify workspace setup"
       className={`border-border bg-card rounded-sm border ${compact ? "p-4" : "p-6 sm:p-8"}`}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-[1_1_20rem] items-start gap-3">
           <PlugZap className="text-signal-orange mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <div>
             <h2 className={compact ? "text-sm font-semibold" : "text-lg font-semibold"}>
@@ -75,7 +75,7 @@ export function WorkspaceApifySetup({
             ) : null}
           </div>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex w-full max-w-full flex-wrap items-center gap-2 sm:w-auto max-sm:[&>*]:flex-1">
           <Button asChild size="sm">
             <Link href="/dashboard/apify">{message.action}</Link>
           </Button>

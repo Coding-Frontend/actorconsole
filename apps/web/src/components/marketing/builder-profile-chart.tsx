@@ -27,14 +27,14 @@ export function BuilderProfileChart({
     // Opens on usage: most builders add no new Actors in a given window, so a
     // discoveries-first view was usually an empty chart.
     <Tabs defaultValue="users" className="mt-6">
-      <TabsList className="h-auto w-full justify-start overflow-x-auto p-1 sm:w-auto">
-        <TabsTrigger value="users" className="whitespace-nowrap">
+      <TabsList className="flex h-auto w-full flex-wrap gap-1.5 overflow-visible sm:inline-flex sm:w-auto sm:gap-0 max-sm:[&>*]:flex-1">
+        <TabsTrigger value="users">
           Active users / 30d
         </TabsTrigger>
-        <TabsTrigger value="runs" className="whitespace-nowrap">
+        <TabsTrigger value="runs">
           30-day runs
         </TabsTrigger>
-        <TabsTrigger value="actors" className="whitespace-nowrap">
+        <TabsTrigger value="actors">
           New Actors
         </TabsTrigger>
       </TabsList>

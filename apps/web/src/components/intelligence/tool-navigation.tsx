@@ -30,7 +30,7 @@ export function ToolNavigation({ active }: { active: "pricing" | "seo" }) {
       ))}
       <Link
         href="/dashboard/research"
-        className="ml-auto inline-flex items-center gap-2 py-2 text-muted-foreground hover:text-foreground"
+        className="inline-flex items-center gap-2 border-b-2 border-transparent py-2 text-muted-foreground hover:text-foreground sm:ml-auto"
       >
         Actor research <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </Link>

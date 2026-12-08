@@ -372,8 +372,8 @@ export default async function BuilderProfilePage({
               aria-label="Filter Actor portfolio"
             >
               <input type="hidden" name="window" value={window} />
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(18rem,1.5fr)_minmax(12rem,.8fr)_minmax(12rem,.8fr)_auto] xl:items-end">
-                <label htmlFor="actor-search" className="grid gap-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(18rem,1.5fr)_minmax(12rem,.8fr)_minmax(12rem,.8fr)_auto] xl:items-end">
+                <label htmlFor="actor-search" className="grid min-w-0 gap-2">
                   <span className="type-kicker">Search Actors</span>
                   <span className="relative block">
                     <Search
@@ -390,13 +390,13 @@ export default async function BuilderProfilePage({
                     />
                   </span>
                 </label>
-                <label htmlFor="actor-category" className="grid gap-2">
+                <label htmlFor="actor-category" className="grid min-w-0 gap-2">
                   <span className="type-kicker">Category</span>
                   <select
                     id="actor-category"
                     name="actorCategory"
                     defaultValue={profile.actorFilters.category}
-                    className="h-12 rounded-md border border-input bg-card px-4 text-sm font-semibold text-card-foreground shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-4 text-sm font-semibold text-card-foreground shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="">All categories</option>
                     {profile.actorCategories.map((category) => (
@@ -406,13 +406,13 @@ export default async function BuilderProfilePage({
                     ))}
                   </select>
                 </label>
-                <label htmlFor="actor-sort" className="grid gap-2">
+                <label htmlFor="actor-sort" className="grid min-w-0 gap-2">
                   <span className="type-kicker">Sort by</span>
                   <select
                     id="actor-sort"
                     name="actorSort"
                     defaultValue={profile.actorFilters.sort}
-                    className="h-12 rounded-md border border-input bg-card px-4 text-sm font-semibold text-card-foreground shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-12 w-full min-w-0 rounded-md border border-input bg-card px-4 text-sm font-semibold text-card-foreground shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {BUILDER_ACTOR_SORTS.map((item) => (
                       <option key={item.value} value={item.value}>
@@ -421,7 +421,7 @@ export default async function BuilderProfilePage({
                     ))}
                   </select>
                 </label>
-                <div className="flex gap-2 md:col-span-2 xl:col-span-1">
+                <div className="flex flex-wrap gap-2 md:col-span-2 xl:col-span-1">
                   <Button type="submit" size="lg" className="h-12 flex-1 xl:flex-none">
                     Apply
                   </Button>
@@ -530,8 +530,8 @@ export default async function BuilderProfilePage({
                       <div
                         className={
                           actorView === "grid"
-                            ? "mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4"
-                            : "flex flex-wrap items-center gap-2 border-t border-border pt-4 lg:col-span-2"
+                            ? "mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4 max-sm:[&>*]:flex-1"
+                            : "flex flex-wrap items-center gap-2 border-t border-border pt-4 max-sm:[&>*]:flex-1 lg:col-span-2"
                         }
                       >
                         <Button variant="ghost" size="sm" className="px-2 text-signal-blue" asChild>

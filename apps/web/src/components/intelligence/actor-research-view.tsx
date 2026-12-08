@@ -249,7 +249,7 @@ export async function ActorResearchView({
                     </p>
                     <EarningsBand value={actor.earnings} compact />
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">
                     <WatchButton storeActorId={actor.id} />
                     <PublicCompareButton item={comparison} />
                     {seoPath ? (
