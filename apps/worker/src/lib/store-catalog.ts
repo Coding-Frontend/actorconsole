@@ -210,10 +210,6 @@ async function persistSearchActorBatch(
     };
   });
   const newActors = matches.filter((match) => !match.existing).map((match) => match.actor);
-  const existingActors = matches.filter(
-    (match): match is typeof match & { existing: NonNullable<typeof match.existing> } =>
-      Boolean(match.existing),
-  );
 
   await database.storeActor.createMany({
     data: newActors.map((actor) => ({
@@ -222,76 +218,77 @@ async function persistSearchActorBatch(
     })),
     skipDuplicates: true,
   });
-  if (existingActors.length > 0) {
-    await database.$transaction(
-      existingActors.map(({ actor, existing, identityConflict }) =>
-        database.storeActor.update({
-          where: { id: existing.id },
-          data: {
-            ...searchActorData(actor, now),
-            apifyActorId: actor.id,
-            // Details verify and reconcile occupied names separately.
-            ...(identityConflict
-              ? { username: existing.username, actorName: existing.actorName }
-              : {}),
-          },
-        }),
-      ),
-    );
-  }
-
   const createdRows = newActors.length
     ? await database.storeActor.findMany({
         where: { apifyActorId: { in: newActors.map((actor) => actor.id) } },
-        select: { id: true, apifyActorId: true, username: true, actorName: true },
+        select: { id: true, apifyActorId: true },
       })
     : [];
-  const persistedById = new Map(
-    [...existingRows, ...createdRows].map((actor) => [actor.apifyActorId, actor]),
-  );
-  const persistedByRef = new Map(
-    [...existingRows, ...createdRows].map((actor) => [
-      actorRef(actor.username, actor.actorName),
-      actor,
-    ]),
-  );
+  const createdById = new Map(createdRows.map((actor) => [actor.apifyActorId, actor]));
   const capturedAt = startOfUtcDay(now);
-  const snapshots = items.flatMap((actor) => {
-    const byRef = persistedByRef.get(actorRef(actor.username, actor.name));
-    const row =
-      persistedById.get(actor.id) ??
-      (byRef?.apifyActorId === actor.id || byRef?.apifyActorId.includes("/") ? byRef : undefined);
-    if (!row) return [];
-    const data = searchActorData(actor, now);
-    return [
-      database.storeActorSnapshot.upsert({
-        where: { storeActorId_capturedAt: { storeActorId: row.id, capturedAt } },
-        create: {
-          storeActorId: row.id,
-          capturedAt,
-          totalRuns: data.totalRuns,
-          totalUsers: data.totalUsers,
-          users30Days: data.users30Days,
-          runs30Days: data.runs30Days,
-          reviewCount: data.reviewCount,
-          reviewRating: data.reviewRating,
-        },
-        update: {
-          totalRuns: data.totalRuns,
-          totalUsers: data.totalUsers,
-          users30Days: data.users30Days,
-          runs30Days: data.runs30Days,
-          reviewCount: data.reviewCount,
-          reviewRating: data.reviewRating,
-        },
-      }),
-    ];
-  });
-  for (let offset = 0; offset < snapshots.length; offset += 250) {
-    await database.$transaction(snapshots.slice(offset, offset + 250));
+  for (let offset = 0; offset < matches.length; offset += 250) {
+    const missingRunCounterIds: string[] = [];
+    const updates: Prisma.PrismaPromise<unknown>[] = [];
+    for (const { actor, existing, identityConflict } of matches.slice(offset, offset + 250)) {
+      const row = existing ?? createdById.get(actor.id);
+      if (!row) continue;
+      const data = searchActorData(actor, now);
+      const runs30Days = data.runs30Days ?? undefined;
+      if (existing) {
+        if (runs30Days === undefined) missingRunCounterIds.push(row.id);
+        updates.push(
+          database.storeActor.update({
+            where: { id: row.id },
+            data: {
+              ...data,
+              runs30Days,
+              apifyActorId: actor.id,
+              // Details verify and reconcile occupied names separately.
+              ...(identityConflict
+                ? { username: existing.username, actorName: existing.actorName }
+                : {}),
+            },
+          }),
+        );
+      }
+      const snapshotMetrics = {
+        totalRuns: data.totalRuns,
+        totalUsers: data.totalUsers,
+        users30Days: data.users30Days,
+        reviewCount: data.reviewCount,
+        reviewRating: data.reviewRating,
+      };
+      updates.push(
+        database.storeActorSnapshot.upsert({
+          where: { storeActorId_capturedAt: { storeActorId: row.id, capturedAt } },
+          create: {
+            storeActorId: row.id,
+            capturedAt,
+            ...snapshotMetrics,
+            runs30Days: data.runs30Days,
+          },
+          update: { ...snapshotMetrics, runs30Days },
+        }),
+      );
+    }
+    if (missingRunCounterIds.length) {
+      // Store search may omit the rolling counter. Keep a value observed on
+      // this UTC day and expire values from earlier days in the current catalog.
+      updates.push(
+        database.storeActor.updateMany({
+          where: {
+            id: { in: missingRunCounterIds },
+            runs30Days: { not: null },
+            snapshots: { none: { capturedAt, runs30Days: { not: null } } },
+          },
+          data: { runs30Days: null },
+        }),
+      );
+    }
+    if (updates.length) await database.$transaction(updates);
   }
 
-  return { createdCount: newActors.length, updatedCount: existingActors.length };
+  return { createdCount: newActors.length, updatedCount: matches.length - newActors.length };
 }
 
 async function createSyncRun(database: StoreCatalogDatabase, operation: string) {
@@ -638,6 +635,20 @@ export async function syncStoreActorDetails(
   };
 
   try {
+    const capturedAt = startOfUtcDay(new Date());
+    const detailFields = {
+      id: true,
+      apifyActorId: true,
+      firstPublishedAt: true,
+      totalRuns: true,
+      totalUsers: true,
+      users7Days: true,
+      users30Days: true,
+      users90Days: true,
+      reviewCount: true,
+      reviewRating: true,
+      bookmarkCount: true,
+    } as const;
     const actorsNeedingLifecycle = await database.storeActor.findMany({
       where: {
         ...publicActorWhere,
@@ -653,52 +664,36 @@ export async function syncStoreActorDetails(
         { id: "asc" },
       ],
       take: limit,
-      select: {
-        id: true,
-        apifyActorId: true,
-        firstPublishedAt: true,
-        totalRuns: true,
-        totalUsers: true,
-        users7Days: true,
-        users30Days: true,
-        users90Days: true,
-        runs30Days: true,
-        reviewCount: true,
-        reviewRating: true,
-        bookmarkCount: true,
-      },
+      select: detailFields,
     });
-    const remaining = limit - actorsNeedingLifecycle.length;
-    const staleActors = remaining
-      ? await database.storeActor.findMany({
-          where: {
-            ...publicActorWhere,
-            id: {
-              ...(options.actorIds ? { in: options.actorIds } : {}),
-              notIn: actorsNeedingLifecycle.map((actor) => actor.id),
-            },
+    const actors = [...actorsNeedingLifecycle];
+    // Use existing detail capacity to fill missing daily counters first.
+    // A successful detail read that omits the counter can wait while we
+    // attempt the remaining Actors in today's catalog.
+    for (const priority of [
+      {
+        lastSeenAt: { gte: capturedAt },
+        detailsSyncedAt: { lt: capturedAt },
+        snapshots: { none: { capturedAt, runs30Days: { not: null } } },
+      },
+      {},
+    ] satisfies Prisma.StoreActorWhereInput[]) {
+      if (actors.length >= limit) break;
+      const batch = await database.storeActor.findMany({
+        where: {
+          ...publicActorWhere,
+          ...priority,
+          id: {
+            ...(options.actorIds ? { in: options.actorIds } : {}),
+            notIn: actors.map((actor) => actor.id),
           },
-          orderBy: [{ detailsSyncedAt: "asc" }, { totalUsers: "desc" }, { id: "asc" }],
-          take: remaining,
-          select: {
-            id: true,
-            apifyActorId: true,
-            firstPublishedAt: true,
-            totalRuns: true,
-            totalUsers: true,
-            users7Days: true,
-            users30Days: true,
-            users90Days: true,
-            runs30Days: true,
-            reviewCount: true,
-            reviewRating: true,
-            bookmarkCount: true,
-          },
-        })
-      : [];
-    const actors = [...actorsNeedingLifecycle, ...staleActors];
-    const capturedAt = new Date();
-    capturedAt.setUTCHours(0, 0, 0, 0);
+        },
+        orderBy: [{ detailsSyncedAt: "asc" }, { totalUsers: "desc" }, { id: "asc" }],
+        take: limit - actors.length,
+        select: detailFields,
+      });
+      actors.push(...batch);
+    }
 
     for (let offset = 0; offset < actors.length; offset += concurrency) {
       const batch = actors.slice(offset, offset + concurrency);
@@ -712,6 +707,7 @@ export async function syncStoreActorDetails(
               });
             }
             const now = new Date();
+            const observedDay = startOfUtcDay(now);
             const data = detailActorData(detail, now);
             const invalidStoredDate =
               actor.firstPublishedAt &&
@@ -720,33 +716,21 @@ export async function syncStoreActorDetails(
                 ? actor.firstPublishedAt
                 : null;
             await reconcileStoreActorIdentity(apify, actor.id, detail, database);
-            // Store search is the canonical, same-pass leaderboard metric
-            // source. Detail reads are for lifecycle fields, Store metadata,
-            // pricing and reviews; their rolling counters can lag the search
-            // index, so never let them overwrite a fresh daily snapshot.
-            const metrics = options.repairMetrics
-              ? {
-                  totalRuns: data.totalRuns,
-                  totalUsers: data.totalUsers,
-                  users7Days: data.users7Days,
-                  users30Days: data.users30Days,
-                  users90Days: data.users90Days,
-                  runs30Days: data.runs30Days,
-                  reviewCount: data.reviewCount,
-                  reviewRating: data.reviewRating,
-                  bookmarkCount: data.bookmarkCount,
-                }
-              : {
-                  totalRuns: actor.totalRuns ?? data.totalRuns,
-                  totalUsers: actor.totalUsers ?? data.totalUsers,
-                  users7Days: actor.users7Days ?? data.users7Days,
-                  users30Days: actor.users30Days ?? data.users30Days,
-                  users90Days: actor.users90Days ?? data.users90Days,
-                  runs30Days: actor.runs30Days ?? data.runs30Days,
-                  reviewCount: actor.reviewCount ?? data.reviewCount,
-                  reviewRating: actor.reviewRating ?? data.reviewRating,
-                  bookmarkCount: actor.bookmarkCount ?? data.bookmarkCount,
-                };
+            // Search is the source for the other leaderboard metrics. Its
+            // bulk feed can omit the rolling run counter, so use the fresh
+            // detail observation and preserve any same-day count on omission.
+            const preferred = options.repairMetrics ? data : actor;
+            const metrics = {
+              totalRuns: preferred.totalRuns ?? data.totalRuns,
+              totalUsers: preferred.totalUsers ?? data.totalUsers,
+              users7Days: preferred.users7Days ?? data.users7Days,
+              users30Days: preferred.users30Days ?? data.users30Days,
+              users90Days: preferred.users90Days ?? data.users90Days,
+              runs30Days: options.repairMetrics ? data.runs30Days : (data.runs30Days ?? undefined),
+              reviewCount: preferred.reviewCount ?? data.reviewCount,
+              reviewRating: preferred.reviewRating ?? data.reviewRating,
+              bookmarkCount: preferred.bookmarkCount ?? data.bookmarkCount,
+            };
             await database.$transaction([
               ...(invalidStoredDate
                 ? [
@@ -770,15 +754,15 @@ export async function syncStoreActorDetails(
               }),
               database.storeActorSnapshot.upsert({
                 where: {
-                  storeActorId_capturedAt: { storeActorId: actor.id, capturedAt },
+                  storeActorId_capturedAt: { storeActorId: actor.id, capturedAt: observedDay },
                 },
                 create: {
                   storeActorId: actor.id,
-                  capturedAt,
+                  capturedAt: observedDay,
                   totalRuns: metrics.totalRuns,
                   totalUsers: metrics.totalUsers,
                   users30Days: metrics.users30Days,
-                  runs30Days: metrics.runs30Days,
+                  runs30Days: data.runs30Days,
                   reviewCount: metrics.reviewCount,
                   reviewRating: metrics.reviewRating,
                 },

@@ -19,6 +19,7 @@ function databaseMock() {
     }),
     createMany: vi.fn().mockResolvedValue({ count: 0 }),
     update: vi.fn().mockResolvedValue({}),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     count: vi.fn().mockResolvedValue(0),
   };
   const storeActorSnapshot = {
@@ -215,6 +216,38 @@ describe("Apify Store catalog synchronization", () => {
     );
   });
 
+  it("preserves same-day run counters when Store search omits them and accepts explicit zero", async () => {
+    const database = databaseMock();
+    database.storeActor.findMany.mockResolvedValueOnce([
+      { id: "row-1", apifyActorId: "actor-1", username: "alice", actorName: "one" },
+      { id: "row-2", apifyActorId: "actor-2", username: "alice", actorName: "two" },
+    ]);
+    const searchStorePage = vi.fn().mockResolvedValue({
+      items: [
+        { id: "actor-1", username: "alice", name: "one", stats: null },
+        { id: "actor-2", username: "alice", name: "two", stats: { publicActorRunStats30Days: { TOTAL: 0 } } },
+      ],
+      totalResults: 2,
+    });
+
+    await syncStoreSearchCatalog({ searchStorePage } as unknown as ApifyClientWrapper, {
+      database: database as never,
+    });
+
+    const [missing, zero] = database.storeActorSnapshot.upsert.mock.calls.map(([args]) => args);
+    expect(missing.create.runs30Days).toBeNull();
+    expect(missing.update.runs30Days).toBeUndefined();
+    expect(zero.update.runs30Days).toBe(0);
+    expect(database.storeActor.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        id: { in: ["row-1"] },
+        runs30Days: { not: null },
+        snapshots: { none: { capturedAt: missing.create.capturedAt, runs30Days: { not: null } } },
+      },
+      data: { runs30Days: null },
+    });
+  });
+
   it("enriches Store rows with Actor Details and creates daily snapshots", async () => {
     const database = databaseMock();
     database.storeActor.count.mockResolvedValueOnce(1);
@@ -257,20 +290,47 @@ describe("Apify Store catalog synchronization", () => {
         data: expect.objectContaining({
           apifyCreatedAt: new Date("2026-07-31T12:00:00.000Z"),
           firstPublishedAt: new Date("2026-08-01T00:00:00.000Z"),
-          // Store search is the daily leaderboard source. Detail metadata
-          // must not replace the fresher rolling metrics it already saved.
+          // Other leaderboard values still come from Store search.
           totalRuns: 75,
           totalUsers: 50,
           users30Days: 42,
-          runs30Days: 84,
+          runs30Days: 50,
         }),
       }),
     );
     expect(database.storeActorSnapshot.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        create: expect.objectContaining({ users30Days: 42, runs30Days: 84 }),
+        create: expect.objectContaining({ users30Days: 42, runs30Days: 50 }),
+        update: expect.objectContaining({ runs30Days: 50 }),
       }),
     );
+  });
+
+  it("prioritizes today's missing run counters without writing a prior day's count into a new snapshot", async () => {
+    const database = databaseMock();
+    database.storeActor.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "row-1", apifyActorId: "actor-1", runs30Days: 84 }]);
+    const getActor = vi.fn().mockResolvedValue({
+      id: "actor-1",
+      username: "alice",
+      name: "one",
+      stats: {},
+    });
+
+    await syncStoreActorDetails({ getActor } as unknown as ApifyClientWrapper, {
+      limit: 1,
+      database: database as never,
+    });
+
+    const [snapshot] = database.storeActorSnapshot.upsert.mock.calls[0]!;
+    expect(database.storeActor.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: expect.objectContaining({
+        snapshots: { none: { capturedAt: snapshot.create.capturedAt, runs30Days: { not: null } } },
+      }),
+    }));
+    expect(snapshot.create.runs30Days).toBeNull();
+    expect(snapshot.update.runs30Days).toBeUndefined();
   });
 
   it("does not save a publication date preceding Actor creation", async () => {
