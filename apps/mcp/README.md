@@ -19,8 +19,8 @@ After this package has been published, no repository checkout, pnpm, database,
 Redis, Apify SDK, or private npm packages are required on the client machine:
 
 ```bash
-npx -y @actorconsole/mcp@0.2.2 --help
-npx -y @actorconsole/mcp@0.2.2 --version
+npx -y @actorconsole/mcp@0.3.0 --help
+npx -y @actorconsole/mcp@0.3.0 --version
 ```
 
 Your MCP client starts the long-running stdio server using the configuration
@@ -253,7 +253,7 @@ pnpm --filter @actorconsole/mcp build
 
 ## Release to npm
 
-GitHub Actions publishes this package when a version tag such as `mcp-v0.2.2`
+GitHub Actions publishes this package when a version tag such as `mcp-v0.3.0`
 is pushed. Stable versions publish to `latest`; prereleases such as
 `mcp-v0.3.0-rc.1` publish to `next`. Tags must exactly match `package.json` and
 point to a commit on `main` with successful CI and secret scanning. If the tag
@@ -268,8 +268,8 @@ For each release:
 ```bash
 git switch main
 git pull --ff-only
-git tag -a mcp-v0.2.2 -m "Release @actorconsole/mcp 0.2.2"
-git push origin mcp-v0.2.2
+git tag -a mcp-v0.3.0 -m "Release @actorconsole/mcp 0.3.0"
+git push origin mcp-v0.3.0
 ```
 
 Only repository administrators may create or change `mcp-v*` tags. Published
@@ -325,14 +325,14 @@ This builds and packs the release, installs it in a temporary project with only
 public runtime dependencies, and checks all 81 tools, resources, prompts, stdio,
 HTTP, audit metadata, CLI startup, and revoked credentials against a local test
 API. It preserves the tested tarball at
-`../../.cache/npm-release/actorconsole-mcp-0.2.2.tgz`.
+`../../.cache/npm-release/actorconsole-mcp-0.3.0.tgz`.
 
 Publish that exact artifact after logging in to npm with an account permitted to
 publish under the `@actorconsole` scope:
 
 ```bash
 npm login
-npm publish ../../.cache/npm-release/actorconsole-mcp-0.2.2.tgz --access public
+npm publish ../../.cache/npm-release/actorconsole-mcp-0.3.0.tgz --access public
 ```
 
 Packing rebuilds `dist` automatically. Publishing directly from this source

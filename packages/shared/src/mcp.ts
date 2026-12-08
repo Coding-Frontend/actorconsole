@@ -85,7 +85,7 @@ export const MCP_TOOL_NAMES = [
 ] as const;
 
 /** Published version of @actorconsole/mcp. A test keeps this equal to apps/mcp/package.json. */
-export const MCP_SERVER_VERSION = "0.2.2";
+export const MCP_SERVER_VERSION = "0.3.0";
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
 
