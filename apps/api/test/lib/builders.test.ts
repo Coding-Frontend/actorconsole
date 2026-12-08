@@ -301,6 +301,10 @@ describe("builder catalog availability and history", () => {
       users: 39,
     });
     expect(mocks.actor.findMany.mock.calls[0][0].where).not.toHaveProperty("isPublic");
+    expect(mocks.snapshots.findMany).toHaveBeenCalledWith({
+      where: { storeActorId: { in: ["old"] }, capturedAt: { gte: new Date("2026-09-27") } },
+      select: { storeActorId: true, capturedAt: true, users30Days: true, runs30Days: true },
+    });
   });
 
   it("renders a retired Actor from recorded data without claiming a successful failed refresh or fetching live documentation", async () => {

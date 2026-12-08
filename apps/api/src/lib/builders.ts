@@ -422,39 +422,59 @@ export async function getBuildersForComparison(
   });
 }
 
+const portfolioSnapshotFields = {
+  storeActorId: true,
+  capturedAt: true,
+  users30Days: true,
+  runs30Days: true,
+} satisfies Prisma.StoreActorSnapshotSelect;
+
+async function loadPortfolioSnapshots(actors: Array<{ id: string }>, cutoff: Date) {
+  const snapshots: Prisma.StoreActorSnapshotGetPayload<{ select: typeof portfolioSnapshotFields }>[] = [];
+  // Use the (storeActorId, capturedAt) index directly. The trend builder handles
+  // the latest snapshot for each UTC day regardless of read order.
+  for (let start = 0; start < actors.length; start += 250) {
+    const rows = await db.storeActorSnapshot.findMany({
+      where: {
+        storeActorId: { in: actors.slice(start, start + 250).map(({ id }) => id) },
+        capturedAt: { gte: cutoff },
+      },
+      select: portfolioSnapshotFields,
+    });
+    for (const row of rows) snapshots.push(row);
+  }
+  return snapshots;
+}
+
 export async function getBuilderComparisonHistory(usernames: string[], window: BuilderWindow) {
   const requested = [...new Set(usernames)].slice(0, 5);
   const history = new Map<string, BuilderProfile["trendChart"]>();
   if (!requested.length) return history;
   const today = startOfUtcDay(new Date());
   const where = { ...HISTORICAL_CATALOG_ACTOR_WHERE, username: { in: requested } };
-  const [snapshots, actors, sync] = await Promise.all([
-    db.storeActorSnapshot.findMany({
-      where: { storeActor: where, capturedAt: { gte: windowCutoff(window) } },
-      orderBy: { capturedAt: "asc" },
-      select: {
-        storeActorId: true,
-        capturedAt: true,
-        users30Days: true,
-        runs30Days: true,
-        storeActor: { select: { username: true } },
-      },
-    }),
-    db.storeActor.findMany({
-      where,
-      select: { id: true, username: true, firstSeenAt: true, lastSeenAt: true },
-    }),
+  const [actors, sync] = await Promise.all([
+    db.storeActor.findMany({ where, select: { id: true, username: true, firstSeenAt: true, lastSeenAt: true } }),
     db.storeCatalogSync.findFirst({
       where: { operation: "SEARCH_FULL", status: "COMPLETED", completedAt: { gte: today } },
       orderBy: { completedAt: "desc" },
       select: { completedAt: true },
     }),
   ]);
+  const snapshots = await loadPortfolioSnapshots(actors, windowCutoff(window));
+  const ownerByActor = new Map(actors.map((actor) => [actor.id, actor.username]));
+  const snapshotsByOwner = new Map<string, typeof snapshots>();
+  for (const snapshot of snapshots) {
+    const owner = ownerByActor.get(snapshot.storeActorId);
+    if (owner === undefined) continue;
+    const rows = snapshotsByOwner.get(owner) ?? [];
+    rows.push(snapshot);
+    snapshotsByOwner.set(owner, rows);
+  }
   for (const username of requested) {
     history.set(
       username,
       buildDailyPortfolioTrends(
-        snapshots.filter((snapshot) => snapshot.storeActor.username === username),
+        snapshotsByOwner.get(username) ?? [],
         window,
         actors
           .filter((actor) => actor.username === username)
@@ -835,6 +855,10 @@ export async function getBuilderProfile(
     ...(actorCategory ? { categories: { array_contains: actorCategory } } : {}),
   };
   const currentCatalogDay = startOfUtcDay(new Date());
+  const trendActorsPromise = db.storeActor.findMany({
+    where: { username, ...HISTORICAL_CATALOG_ACTOR_WHERE },
+    select: { id: true, firstSeenAt: true, lastSeenAt: true, firstPublishedAt: true },
+  });
   const [
     actorTotal,
     categoryRows,
@@ -867,19 +891,7 @@ export async function getBuilderProfile(
       where: { username, publishedAt: { gte: cutoff } },
       select: { publishedAt: true },
     }),
-    db.storeActorSnapshot.findMany({
-      where: {
-        storeActor: { username, ...HISTORICAL_CATALOG_ACTOR_WHERE },
-        capturedAt: { gte: cutoff },
-      },
-      orderBy: { capturedAt: "asc" },
-      select: {
-        storeActorId: true,
-        capturedAt: true,
-        users30Days: true,
-        runs30Days: true,
-      },
-    }),
+    trendActorsPromise.then((actors) => loadPortfolioSnapshots(actors, cutoff)),
     db.storeCatalogSync.findFirst({
       where: {
         operation: "SEARCH_FULL",
@@ -889,13 +901,7 @@ export async function getBuilderProfile(
       orderBy: { completedAt: "desc" },
       select: { completedAt: true },
     }),
-    db.storeActor.findMany({
-      where: {
-        username,
-        ...HISTORICAL_CATALOG_ACTOR_WHERE,
-      },
-      select: { id: true, firstSeenAt: true, lastSeenAt: true, firstPublishedAt: true },
-    }),
+    trendActorsPromise,
   ]);
 
   if (!aggregate && !profileActor) return null;
