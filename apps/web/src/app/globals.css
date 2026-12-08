@@ -1066,21 +1066,6 @@
   transform: translateY(-50%) scale(1);
 }
 
-.marketing-header-nav {
-  /* Anchor the links to the expanded row as the bar and logo shrink. */
-  height: calc(var(--site-header-expanded-height) - 1px);
-  white-space: nowrap;
-  transition: opacity 180ms ease;
-}
-
-.marketing-header--scrolled .marketing-header-nav {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 180ms ease,
-    visibility 0s linear 180ms;
-}
-
 .marketing-grid-page .blueprint-section > .site-container,
 .marketing-grid-page .blueprint-chrome:not(.marketing-header) > .site-container,
 .marketing-grid-page section.border-b > .site-container {
@@ -1536,10 +1521,6 @@ html:not(.dark) .feature-visual [class*="bg-[#07101c]"][class*="text-[#f2f5f8]"]
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
-  }
-
-  .marketing-header--scrolled .marketing-header-nav {
-    transition-delay: 0s;
   }
 
   [class*="before:animate-[shimmer"]::before {

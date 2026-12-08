@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container, NavLink } from "@/components/ui/layout";
@@ -54,17 +54,9 @@ export function MarketingHeader({ isAuthenticated }: { isAuthenticated?: boolean
   const actionLabel = authenticated ? "Go to console" : "Get started";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const homeLinkRef = useRef<HTMLAnchorElement>(null);
-  const navigationRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const updateHeader = () => {
-      const scrolled = window.scrollY > 72;
-      if (scrolled && navigationRef.current?.contains(document.activeElement)) {
-        homeLinkRef.current?.focus({ preventScroll: true });
-      }
-      setIsScrolled(scrolled);
-    };
+    const updateHeader = () => setIsScrolled(window.scrollY > 72);
 
     updateHeader();
     window.addEventListener("scroll", updateHeader, { passive: true });
@@ -92,7 +84,6 @@ export function MarketingHeader({ isAuthenticated }: { isAuthenticated?: boolean
       >
         <Container className="marketing-header-inner flex items-center justify-between gap-6 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)_auto]">
           <Link
-            ref={homeLinkRef}
             prefetch={false}
             href="/"
             aria-label="ActorConsole home"
@@ -111,21 +102,16 @@ export function MarketingHeader({ isAuthenticated }: { isAuthenticated?: boolean
             </span>
           </Link>
 
-          <div className="hidden self-start lg:block">
-            <nav
-              ref={navigationRef}
-              className="marketing-header-nav absolute inset-x-0 top-0 flex items-center justify-center gap-5"
-              aria-label="Primary navigation"
-              inert={isScrolled}
-              aria-hidden={isScrolled}
-            >
-              {navLinks.map(({ href, label }) => (
-                <NavLink key={href} href={href} active={isNavLinkActive(pathname, href)}>
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          </div>
+          <nav
+            className="hidden items-center justify-center gap-3 whitespace-nowrap lg:flex xl:gap-5"
+            aria-label="Primary navigation"
+          >
+            {navLinks.map(({ href, label }) => (
+              <NavLink key={href} href={href} active={isNavLinkActive(pathname, href)}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
 
           <div className="flex items-center gap-2">
             {authenticated ? null : (
@@ -141,20 +127,16 @@ export function MarketingHeader({ isAuthenticated }: { isAuthenticated?: boolean
               </Link>
             </Button>
 
-          {/* Menu button: always on mobile; on desktop once the inline nav hides on scroll. */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className={cn(
-              "workbench-control text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring focus-visible:ring-offset-background inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-              !isScrolled && "lg:hidden",
-            )}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileOpen}
-            aria-haspopup="dialog"
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+            <button
+              type="button"
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="workbench-control text-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring focus-visible:ring-offset-background inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 lg:hidden"
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
+              aria-expanded={mobileOpen}
+              aria-haspopup="dialog"
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </Container>
         <span className="marketing-header-frame-marks" aria-hidden="true" />
@@ -164,9 +146,6 @@ export function MarketingHeader({ isAuthenticated }: { isAuthenticated?: boolean
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
         title="Main menu"
-        // On desktop the drawer is the menu only while the inline links are hidden;
-        // scrolling back to the top closes it ("not all" never matches).
-        desktopQuery={isScrolled ? "not all" : "(min-width: 1024px)"}
         overlayClassName="top-16"
         className="bg-background left-auto right-0 top-16 w-[min(88vw,22rem)] overflow-y-auto border-l border-r-0"
       >

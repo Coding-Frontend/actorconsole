@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarketingHeader } from "@/components/marketing/header";
 
@@ -48,33 +48,22 @@ describe("MarketingHeader", () => {
     expect(document.activeElement).toBe(main);
   });
 
-  it("opens the menu drawer on a desktop-width screen once the inline links hide", () => {
-    // Desktop width: the drawer's desktop query matches until the header compacts.
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn((query: string) => ({
-        matches: query === "(min-width: 1024px)",
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-    vi.stubGlobal("scrollY", 0);
-    render(<MarketingHeader />);
+  it("opens the mobile menu after scrolling and closes it when resized to desktop", () => {
+    const desktop = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", vi.fn(() => desktop));
     vi.stubGlobal("scrollY", 400);
-    fireEvent.scroll(window);
+    render(<MarketingHeader />);
 
-    act(() => fireEvent.click(screen.getByRole("button", { name: "Open menu" })));
+    fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     const drawer = screen.getByRole("dialog", { name: "Main menu" });
     expect(within(drawer).getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/login");
 
-    // Back at the top the inline links return, so the drawer closes.
-    vi.stubGlobal("scrollY", 0);
-    act(() => fireEvent.scroll(window));
+    desktop.matches = true;
+    fireEvent(desktop, new Event("change"));
     expect(screen.queryByRole("dialog", { name: "Main menu" })).toBeNull();
   });
 
-  it("compacts on scroll, restores the links near the top, and keeps the account action available", () => {
+  it("keeps the inline links and their focus when the header compacts", () => {
     vi.stubGlobal("scrollY", 0);
     render(<MarketingHeader />);
     const header = screen.getByRole("banner");
@@ -87,18 +76,16 @@ describe("MarketingHeader", () => {
     fireEvent.scroll(window);
 
     expect(header.classList.contains("marketing-header--scrolled")).toBe(true);
-    expect(navigation.hasAttribute("inert")).toBe(true);
-    expect(screen.queryByRole("navigation", { name: "Primary navigation" })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("link", { name: "ActorConsole home" }));
+    expect(navigation.hasAttribute("inert")).toBe(false);
+    expect(screen.getByRole("navigation", { name: "Primary navigation" })).toBe(navigation);
+    expect(document.activeElement).toBe(pricing);
     expect(screen.getByRole("link", { name: "Get started" })).toBe(action);
-    // Once the inline links hide, the menu button is the desktop way to navigate.
-    expect(screen.getByRole("button", { name: "Open menu" }).className).not.toContain("lg:hidden");
+    expect(screen.getByRole("button", { name: "Open menu" }).classList).toContain("lg:hidden");
 
     vi.stubGlobal("scrollY", 72);
     fireEvent.scroll(window);
 
     expect(header.classList.contains("marketing-header--scrolled")).toBe(false);
-    expect(navigation.hasAttribute("inert")).toBe(false);
     expect(screen.getByRole("link", { name: "Pricing" })).toBe(pricing);
     expect(screen.getByRole("link", { name: "Get started" })).toBe(action);
   });
