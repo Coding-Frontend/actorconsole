@@ -19,8 +19,8 @@ After this package has been published, no repository checkout, pnpm, database,
 Redis, Apify SDK, or private npm packages are required on the client machine:
 
 ```bash
-npx -y @actorconsole/mcp@0.2.2 --help
-npx -y @actorconsole/mcp@0.2.2 --version
+npx -y @actorconsole/mcp@0.3.0 --help
+npx -y @actorconsole/mcp@0.3.0 --version
 ```
 
 Your MCP client starts the long-running stdio server using the configuration
@@ -121,6 +121,7 @@ ActorConsole API before it reaches discovery, resources, prompts, or tools.
 | `actors:write`                                            | Apply explicitly approved Actor changes and status updates              |
 | `notifications:read` / `notifications:write`              | Read or acknowledge notifications                                       |
 | `usage:read`                                              | Day/month, absolute/cumulative usage, performance, revenue, and history |
+| `usage:write`                                             | Record or delete external expenses used in profitability                |
 | `pricing:read` / `pricing:write`                          | Inspect recommendations/history or apply pricing                        |
 | `publishing:read` / `publishing:write` / `publishing:run` | Inspect, edit, or execute publishing queues                             |
 
@@ -132,21 +133,46 @@ compatible, but should be rotated into least-privilege credentials.
 The server exposes these tool families:
 
 - **Workspace:** `get_workspace`, `get_mcp_capabilities`, `get_mcp_usage`.
-- **Actors:** `list_actors`, `get_actor`, `list_published_actors`,
+- **Actors:** `list_actors` (status, search, readiness, `page`, and `fields` to
+  trim large listings), `get_actor`, `sync_actors`, `update_actor_copy` (exact
+  title, description, and SEO text; no AI rewrite), `get_actor_analytics`
+  (monthly Store analytics from Apify), `submit_actor_category_feedback`.
+  `list_published_actors`,
   `list_maintenance_actors`, `list_deprecated_actors`, `list_unpublished_actors`,
-  `list_publish_ready_actors`, `sync_actors`.
+  and `list_publish_ready_actors` still work but are deprecated in favor of
+  `list_actors` with `status`.
 - **Notifications:** `list_notifications`, `get_unread_notification_count`,
   `mark_notification_read`, `mark_all_notifications_read`.
-- **Optimization:** `analyze_actor`, `rewrite_actor_title_description`,
-  `rewrite_actor_listing`, `create_actor_optimization_run`,
-  `get_actor_optimization_run`, `apply_actor_changes`, `get_actor_change_status`.
-- **Pricing:** `get_pricing`, `set_pricing`, `recommend_pricing`,
-  `get_pricing_history`.
+- **Optimization:** `create_actor_optimization_run`, `get_actor_optimization_run`,
+  `recheck_optimization_result`, `apply_actor_changes`,
+  `list_actor_optimization_runs`, `get_actor_optimization_summary`. Deprecated aliases:
+  `analyze_actor`, `rewrite_actor_title_description`, `rewrite_actor_listing`
+  (use `create_actor_optimization_run` with `kind`), and `get_actor_change_status`
+  (use `get_actor_optimization_run`).
+- **Logos:** `list_logo_recommendations` (search, website, and missing-picture
+  filters), `apply_logo_recommendation`, `dismiss_logo_recommendation`,
+  `bulk_apply_logo_recommendations` (queues a background batch),
+  `bulk_dismiss_logo_recommendations`, `get_logo_apply_batch` (can wait up to
+  40 seconds), `stop_logo_apply_batch`.
+- **Pricing:** `get_pricing` (with `includeHistory`), `set_pricing`,
+  `recommend_pricing`. `get_pricing_history` is deprecated.
+- **Monitoring and history:** `list_keyword_watches`, `add_keyword_watch`,
+  `remove_keyword_watch`, `list_store_watches`, `add_store_watch`,
+  `remove_store_watch`, `update_store_watch`, `get_actor_snapshots`, `compare_actor_snapshots`,
+  `list_actor_runs`, `get_actor_run`.
 - **Store research:** `search_actors`, `keyword_competitors`.
 - **Usage and revenue:** `get_usage_costs`, `get_actor_performance`,
   `get_actor_revenue`, `get_workspace_usage`, `get_workspace_revenue`,
-  `get_usage_history`. Actor revenue supports day/month granularity and
-  absolute/cumulative modes over a 1–180 day window.
+  `get_usage_history`, `get_profitability`, `list_actor_costs`,
+  `add_actor_cost`, `delete_actor_cost` (requires `confirm: true`),
+  `get_earnings_estimate`. Actor revenue supports day/month granularity and
+  absolute/cumulative modes over a 1–180 day window. Profitability, expenses,
+  and earnings estimates need `usage:read` and a credential without an Actor
+  allowlist. Recording or deleting expenses needs `usage:write`; Actor-restricted
+  credentials can do this only for Actors in their allowlist.
+- **Jobs:** `sync_financial_data` refreshes usage, costs, or revenue and
+  `get_background_job` reads (or waits up to 40 seconds for) any queued sync,
+  refresh, or publishing job.
 - **Store lifecycle:** `change_actor_store_status`,
   `list_actor_status_operations`, `get_actor_status_operation`.
 - **Publishing queues:** `list_publishing_schedules`, `get_publishing_schedule`,
@@ -154,14 +180,16 @@ The server exposes these tool families:
   `add_actors_to_publishing_schedule`, `remove_actors_from_publishing_schedule`,
   `pause_publishing_schedule`, `resume_publishing_schedule`,
   `run_publishing_schedule`, `list_publishing_runs`, `get_publishing_run`,
-  `requeue_publishing_actor`.
+  `requeue_publishing_actor`, `delete_publishing_schedule` (requires
+  `confirm: true`).
 
-All **49 tools** are included in the npm distribution. Exact inputs, capabilities,
+All **81 tools** are included in the npm distribution. Exact inputs, capabilities,
 limits, and behavior are documented at
 [Available MCP Tools](http://localhost:8080/docs/mcp-tools).
 
 Publishing tools accept ActorConsole internal Actor IDs from the `id` field of
-`list_actors` results. Most single-Actor read tools accept `apifyActorId`.
+`list_actors` results, and also `username~name` Apify IDs, which are resolved
+for you. Most single-Actor read tools accept `apifyActorId`.
 
 `get_actor_change_status` reads the same run status as
 `get_actor_optimization_run`. `get_actor_performance` focuses on run and cost
@@ -171,14 +199,25 @@ when the credential lacks a required capability or Actor access.
 ## Resources and prompts
 
 Resources include `actorconsole://workspace`, `actorconsole://actors`, Actor
-detail templates, notifications, and publishing schedules. They obey
+detail templates plus `/snapshots`, `/pricing`, and `/runs` per Actor,
+notifications, and publishing schedules. They obey
 the same capability and Actor restrictions as tools.
 The Actors resource lists the first 500 tracked Actors; use `list_actors` to
 page beyond that.
 
 Bundled prompts cover Actor listing optimization, maintenance
-review and publishing preparation, and deprecated-Actor review. Prompts that
+review and publishing preparation, deprecated-Actor review, a weekly portfolio
+review, competitor teardown, pricing review, and incident triage. Prompts that
 lead to mutations explicitly stop at the review boundary.
+
+## Tool hints, results, and errors
+
+Every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`) so clients can auto-approve reads and ask
+before writes. Object results are also returned as `structuredContent`.
+Failures return `structuredContent.error` with the HTTP `status`, the API
+`code`, `requiredCapability` for permission errors, `requiredPlan` for plan
+limits, and `retryAfterSeconds` when rate limited.
 
 ## Mutation safety
 
@@ -214,7 +253,7 @@ pnpm --filter @actorconsole/mcp build
 
 ## Release to npm
 
-GitHub Actions publishes this package when a version tag such as `mcp-v0.2.2`
+GitHub Actions publishes this package when a version tag such as `mcp-v0.3.0`
 is pushed. Stable versions publish to `latest`; prereleases such as
 `mcp-v0.3.0-rc.1` publish to `next`. Tags must exactly match `package.json` and
 point to a commit on `main` with successful CI and secret scanning. If the tag
@@ -229,8 +268,8 @@ For each release:
 ```bash
 git switch main
 git pull --ff-only
-git tag -a mcp-v0.2.2 -m "Release @actorconsole/mcp 0.2.2"
-git push origin mcp-v0.2.2
+git tag -a mcp-v0.3.0 -m "Release @actorconsole/mcp 0.3.0"
+git push origin mcp-v0.3.0
 ```
 
 Only repository administrators may create or change `mcp-v*` tags. Published
@@ -283,17 +322,17 @@ npm run test:package
 ```
 
 This builds and packs the release, installs it in a temporary project with only
-public runtime dependencies, and checks all 49 tools, resources, prompts, stdio,
+public runtime dependencies, and checks all 81 tools, resources, prompts, stdio,
 HTTP, audit metadata, CLI startup, and revoked credentials against a local test
 API. It preserves the tested tarball at
-`../../.cache/npm-release/actorconsole-mcp-0.2.2.tgz`.
+`../../.cache/npm-release/actorconsole-mcp-0.3.0.tgz`.
 
 Publish that exact artifact after logging in to npm with an account permitted to
 publish under the `@actorconsole` scope:
 
 ```bash
 npm login
-npm publish ../../.cache/npm-release/actorconsole-mcp-0.2.2.tgz --access public
+npm publish ../../.cache/npm-release/actorconsole-mcp-0.3.0.tgz --access public
 ```
 
 Packing rebuilds `dist` automatically. Publishing directly from this source

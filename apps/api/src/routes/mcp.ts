@@ -7,6 +7,7 @@ import {
   MCP_PROMPT_ADDITIONAL_CAPABILITIES,
   MCP_RESOURCE_CAPABILITIES,
   MCP_RESOURCE_URIS,
+  MCP_SERVER_VERSION,
   MCP_TOOL_CAPABILITIES,
   MCP_TOOL_ADDITIONAL_CAPABILITIES,
   MCP_TOOL_NAMES,
@@ -28,7 +29,7 @@ export const mcpProxyRoutes = new Hono<AppEnv>().get("/info", async (c) => {
     ok: true,
     data: {
       name: "actorconsole-mcp",
-      version: "0.2.0",
+      version: MCP_SERVER_VERSION,
       transport: process.env.MCP_TRANSPORT ?? "stdio",
       port: Number(process.env.MCP_PORT ?? 4100),
       docs: `${process.env.AUTH_URL ?? "http://localhost:8080"}/docs/mcp-tools`,

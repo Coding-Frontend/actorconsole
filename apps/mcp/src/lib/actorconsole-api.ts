@@ -6,10 +6,18 @@ export class ActorConsoleApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly code?: string,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ActorConsoleApiError";
   }
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined;
 }
 
 function getApiBaseUrl(): string {
@@ -65,12 +73,14 @@ export async function actorConsoleApiEnvelope<T, M = unknown>(
   const body = (await response.json().catch(() => null)) as {
     data?: T;
     meta?: M;
-    error?: { message?: string };
+    error?: { message?: string; code?: string };
   } | null;
   if (!response.ok) {
     throw new ActorConsoleApiError(
       body?.error?.message ?? `ActorConsole API returned ${response.status}`,
       response.status,
+      body?.error?.code,
+      parseRetryAfter(response.headers.get("retry-after")),
     );
   }
   if (!body || !("data" in body)) {
@@ -106,11 +116,13 @@ export async function verifyActorConsoleMcpAccess(): Promise<void> {
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
+      error?: { message?: string; code?: string };
     } | null;
     throw new ActorConsoleApiError(
       body?.error?.message ?? `MCP access check failed (${response.status})`,
       response.status,
+      body?.error?.code,
+      parseRetryAfter(response.headers.get("retry-after")),
     );
   }
   if (context) context.mcpAccessVerified = true;

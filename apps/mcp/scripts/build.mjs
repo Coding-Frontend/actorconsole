@@ -33,12 +33,14 @@ const result = await build({
     {
       name: "actorconsole-internals",
       setup(builder) {
-        builder.onResolve({ filter: /^@actorconsole\/shared(?:\/telemetry)?$/ }, ({ path }) => ({
-          path: resolve(
-            packageDir,
-            "../../packages/shared/src",
-            path.endsWith("/telemetry") ? "telemetry.ts" : "schemas/pricing.ts",
-          ),
+        const internalSources = {
+          "@actorconsole/shared": "schemas/pricing.ts",
+          "@actorconsole/shared/telemetry": "telemetry.ts",
+          // Tool registry and annotations; its only import is type-only.
+          "@actorconsole/shared/mcp": "mcp.ts",
+        };
+        builder.onResolve({ filter: /^@actorconsole\/shared(?:\/(?:telemetry|mcp))?$/ }, ({ path }) => ({
+          path: resolve(packageDir, "../../packages/shared/src", internalSources[path]),
         }));
         builder.onResolve({ filter: /^@actorconsole\// }, ({ path }) => {
           throw new Error(`Unexpected private import in MCP build: ${path}`);

@@ -38,7 +38,7 @@ export function registerNotificationTools(server: McpServer) {
         if (to) query.set("to", to);
         return jsonResult(await actorConsoleApi<NotificationList>(`/notifications?${query}`));
       } catch (error) {
-        return errorResult("Failed to list notifications", String(error));
+        return errorResult("Failed to list notifications", error);
       }
     },
   );
@@ -54,7 +54,7 @@ export function registerNotificationTools(server: McpServer) {
         );
         return jsonResult({ unread: result.unread, sources: result.sources });
       } catch (error) {
-        return errorResult("Failed to get unread notification count", String(error));
+        return errorResult("Failed to get unread notification count", error);
       }
     },
   );
@@ -71,7 +71,7 @@ export function registerNotificationTools(server: McpServer) {
           }),
         );
       } catch (error) {
-        return errorResult("Failed to mark notification read", String(error));
+        return errorResult("Failed to mark notification read", error);
       }
     },
   );
@@ -84,7 +84,7 @@ export function registerNotificationTools(server: McpServer) {
       try {
         return jsonResult(await actorConsoleApi("/notifications/read-all", { method: "POST" }));
       } catch (error) {
-        return errorResult("Failed to mark all notifications read", String(error));
+        return errorResult("Failed to mark all notifications read", error);
       }
     },
   );

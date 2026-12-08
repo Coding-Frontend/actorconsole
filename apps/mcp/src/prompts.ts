@@ -59,4 +59,58 @@ export function registerPrompts(server: McpServer) {
           : "List deprecated Actors and review their synchronized metadata. Include performance only if usage:read is available. Rank recommended actions and do not mutate any Actor.",
       ),
   );
+
+  server.registerPrompt(
+    "weekly_portfolio_review",
+    {
+      title: "Weekly portfolio review",
+      description: "Summarize Actor health, usage, revenue, and open work for the past week.",
+      argsSchema: { days: z.string().optional() },
+    },
+    async ({ days }) =>
+      userPrompt(
+        `Review the whole Actor portfolio for the last ${days || "7"} days. Use list_actors, get_workspace_revenue, get_workspace_usage, list_notifications with unreadOnly, and get_profitability if available. Report revenue, cost and profit changes, Actors with falling success rates, unread alerts, and pending logo recommendations. End with a ranked list of next actions. Read-only: do not change any Actor, pricing, or schedule.`,
+      ),
+  );
+
+  server.registerPrompt(
+    "competitor_teardown",
+    {
+      title: "Competitor teardown",
+      description: "Compare an Actor's listing against the Store results for a keyword.",
+      argsSchema: { apifyActorId: z.string().min(1), keyword: z.string().min(1) },
+    },
+    async ({ apifyActorId, keyword }) =>
+      userPrompt(
+        `Compare ${apifyActorId} with the public Store results for "${keyword}". Use get_actor for our listing and keyword_competitors and search_actors for competitors. Compare title, description, pricing, users, runs, and rating. Identify where we rank, the gaps, and concrete listing changes. Do not call create_actor_optimization_run or apply_actor_changes unless I ask.`,
+      ),
+  );
+
+  server.registerPrompt(
+    "pricing_review",
+    {
+      title: "Pricing review",
+      description: "Review one Actor's pricing history and market position without changing it.",
+      argsSchema: { apifyActorId: z.string().min(1) },
+    },
+    async ({ apifyActorId }) =>
+      userPrompt(
+        `Review pricing for ${apifyActorId}. Call get_pricing with includeHistory=true and recommend_pricing. Explain the current events, past changes and their effect, and how the recommendation compares. Propose a change with reasoning, but do not call set_pricing until I approve the exact pricing.`,
+      ),
+  );
+
+  server.registerPrompt(
+    "incident_triage",
+    {
+      title: "Incident triage",
+      description: "Investigate failing or degraded Actors from recent runs and notifications.",
+      argsSchema: { apifyActorId: z.string().optional() },
+    },
+    async ({ apifyActorId }) =>
+      userPrompt(
+        apifyActorId
+          ? `Triage ${apifyActorId}. Use list_actor_runs, get_actor_run with section=logs on the latest failed run, get_actor_performance, and compare_actor_snapshots to see whether the listing or build changed. Report the likely cause, evidence, and a suggested fix. Do not change maintenance status or pricing.`
+          : "Triage degraded Actors. Use list_notifications with unreadOnly, then get_actor_performance for affected Actors and list_actor_runs for the worst ones. Group Actors by likely cause and rank by impact. Do not change any Actor.",
+      ),
+  );
 }

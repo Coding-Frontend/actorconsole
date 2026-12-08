@@ -29,7 +29,7 @@ export function registerUsageTools(server: McpServer) {
           ),
         );
       } catch (error) {
-        return errorResult("Failed to fetch usage costs", String(error));
+        return errorResult("Failed to fetch usage costs", error);
       }
     },
   );
@@ -46,7 +46,7 @@ export function registerUsageTools(server: McpServer) {
           ),
         );
       } catch (error) {
-        return errorResult("Failed to get Actor performance", String(error));
+        return errorResult("Failed to get Actor performance", error);
       }
     },
   );
@@ -92,7 +92,7 @@ export function registerUsageTools(server: McpServer) {
           filters: result.filters,
         });
       } catch (error) {
-        return errorResult("Failed to get Actor revenue", String(error));
+        return errorResult("Failed to get Actor revenue", error);
       }
     },
   );
@@ -119,7 +119,7 @@ export function registerUsageTools(server: McpServer) {
       try {
         return jsonResult(await actorConsoleApi(`${path}?${reportQuery(granularity, mode)}`));
       } catch (error) {
-        return errorResult(`Failed to ${name.replaceAll("_", " ")}`, String(error));
+        return errorResult(`Failed to ${name.replaceAll("_", " ")}`, error);
       }
     });
   }

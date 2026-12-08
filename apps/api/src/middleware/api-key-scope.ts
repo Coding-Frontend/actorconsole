@@ -89,6 +89,12 @@ export function requireActorApiKeyCapability() {
     let capability: McpCapability;
     if (path === "/actors/sync") capability = "actors:sync";
     else if (
+      method === "POST" &&
+      /^\/actors\/(usage|costs|revenue|usage-costs)\/(sync|account-refresh)$/.test(path)
+    ) {
+      // Refreshing financial data triggers Apify calls, so it needs the sync permission.
+      capability = "actors:sync";
+    } else if (
       path.includes("/usage") ||
       path.startsWith("/actors/costs") ||
       path.startsWith("/actors/revenue")
@@ -134,6 +140,43 @@ export function assertApiKeyActorScope(
   if (actorIds.length > 0 && !actorIds.includes(actorId)) {
     throw new AppError("api_key_actor_denied", "This API key is not scoped to this actor", 403);
   }
+}
+
+/**
+ * Workspace intelligence (profitability, expenses, Store watches) is open to
+ * interactive sessions and to granular MCP credentials, which must hold the
+ * matching capability (expense writes need usage:write). Legacy and personal
+ * API keys stay interactive-only.
+ */
+export function requireInteractiveOrMcpCapability() {
+  return async (c: Context<AppEnv>, next: Next) => {
+    const session = c.get("session");
+    if (session?.authMethod !== "api-key") return next();
+    const granular = (session.apiKeyScopes ?? []).some((scope) => scope.includes(":"));
+    const read = ["GET", "HEAD"].includes(c.req.method.toUpperCase());
+    const path = c.req.path;
+    const isWatch = /^\/intelligence\/watches(\/|$)/.test(path);
+    const isReport = read && /^\/intelligence\/(profitability|costs|earnings)$/.test(path);
+    // Recording or deleting one expense; the routes check the Actor allowlist themselves.
+    const method = c.req.method.toUpperCase();
+    const isCostWrite =
+      (method === "POST" && /^\/intelligence\/actors\/[^/]+\/costs$/.test(path)) ||
+      (method === "DELETE" && /^\/intelligence\/costs\/[^/]+$/.test(path));
+    if (!granular || (!isWatch && !isReport && !isCostWrite)) {
+      throw new AppError(
+        "interactive_session_required",
+        "This operation requires an interactive sign-in session",
+        403,
+      );
+    }
+    assertApiKeyCapability(
+      session,
+      isWatch ? (read ? "actors:read" : "actors:write") : isCostWrite ? "usage:write" : "usage:read",
+    );
+    // Aggregate financial data would reveal Actors outside a restricted credential's allowlist.
+    if (isReport) assertApiKeyUnscoped(session);
+    return next();
+  };
 }
 
 export function assertApiKeyUnscoped(session: AppEnv["Variables"]["session"]): void {

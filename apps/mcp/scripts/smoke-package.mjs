@@ -199,9 +199,9 @@ try {
       await client.connect(transport);
       const tools = await client.listTools();
       assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), Object.keys(toolCases).sort());
-      assert.equal((await client.listPrompts()).prompts.length, 4);
+      assert.equal((await client.listPrompts()).prompts.length, 8);
       assert.equal((await client.listResources()).resources.length, 4);
-      assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 1);
+      assert.equal((await client.listResourceTemplates()).resourceTemplates.length, 4);
       for (const [name, contract] of Object.entries(toolCases)) {
         requests.length = 0;
         const result = await client.callTool({ name, arguments: contract.args });

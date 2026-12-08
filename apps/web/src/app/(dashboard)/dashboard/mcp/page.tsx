@@ -72,6 +72,7 @@ const MCP_PERMISSIONS = [
   ["notifications:read", "View notifications"],
   ["notifications:write", "Update notifications"],
   ["usage:read", "View usage and revenue"],
+  ["usage:write", "Record expenses"],
   ["pricing:read", "View pricing"],
   ["pricing:write", "Update pricing"],
   ["publishing:read", "View publishing queues"],
