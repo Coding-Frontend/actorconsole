@@ -339,11 +339,13 @@ export function ComparisonCharts({
   kind,
   window,
   history,
+  historyPending = false,
 }: {
   items: PublicCompareItem[];
   kind: PublicCompareKind;
   window: number;
   history?: Promise<BuilderComparisonHistory>;
+  historyPending?: boolean;
 }) {
   const [table, setTable] = useState(false);
   return (
@@ -431,9 +433,13 @@ export function ComparisonCharts({
           Observed snapshots over the selected {window} days. These are rolling totals, not daily
           events.
         </p>
-        <Suspense fallback={<ChartEmpty>Loading activity history…</ChartEmpty>}>
-          <ActivityHistory items={items} history={history} />
-        </Suspense>
+        {historyPending ? (
+          <ChartEmpty>Loading activity history…</ChartEmpty>
+        ) : (
+          <Suspense fallback={<ChartEmpty>Loading activity history…</ChartEmpty>}>
+            <ActivityHistory items={items} history={history} />
+          </Suspense>
+        )}
       </section>
     </div>
   );

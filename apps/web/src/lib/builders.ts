@@ -1,8 +1,10 @@
 import { backendData } from "./backend-data";
 import type {
+  ActorComparisonOverview,
   BuilderActorDetail,
   BuilderActorEntry,
   BuilderActorSort,
+  BuilderComparisonOverview,
   BuilderLeaderboardEntry,
   BuilderMetric,
   BuilderMetricRanks,
@@ -10,6 +12,19 @@ import type {
   BuilderSortDirection,
   BuilderWindow,
 } from "@actorconsole/shared/builders";
+
+export function getBuilderComparisonOverview(usernames: string[], window: BuilderWindow) {
+  return backendData<BuilderComparisonOverview[]>("comparison-builder-overview", [usernames, window]);
+}
+
+export function getActorComparisonOverview(
+  selections: Array<{ username: string; actorName: string }>,
+  window: BuilderWindow,
+) {
+  return backendData<Array<{ username: string; actor: ActorComparisonOverview }>>(
+    "comparison-actor-overview", [selections, window],
+  );
+}
 
 export async function getBuildersForComparison(
   usernames: string[],

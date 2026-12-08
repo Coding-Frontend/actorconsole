@@ -34,6 +34,11 @@ const operations: Record<string, (input: unknown) => Promise<{ data: unknown } |
   summary: operation(z.tuple([]), () => builders.getBuilderCatalogSummary()),
   "comparison-builders": operation(z.tuple([usernames, window, z.number().int().min(1).max(8)]),
     ([names, days, limit]) => builders.getBuildersForComparison(names, days, limit)),
+  "comparison-builder-overview": operation(z.tuple([usernames.max(5), window]),
+    ([names, days]) => builders.getBuilderComparisonOverview(names, days)),
+  "comparison-actor-overview": operation(z.tuple([
+    z.array(z.object({ username: identifier, actorName: identifier })).max(5), window,
+  ]), ([selections, days]) => builders.getActorComparisonOverview(selections, days)),
   "comparison-history": operation(z.tuple([usernames, window]), ([names, days]) => builders.getBuilderComparisonHistory(names, days)),
   "search-builders": operation(z.tuple([query, window]), ([text, days]) => builders.searchBuildersForComparison(text, days)),
   "search-builder-identities": operation(z.tuple([query]), ([text]) => builders.searchBuilderIdentities(text)),

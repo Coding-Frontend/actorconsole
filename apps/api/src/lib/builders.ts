@@ -7,13 +7,15 @@ import { db, Prisma } from "@actorconsole/db";
 import { publicCache } from "./public-cache.js";
 import { PUBLIC_CATALOG_ACTOR_WHERE } from "./public-catalog-filter.js";
 import { getBuilderEarnings } from "./builder-earnings.js";
-import { estimateActorEarnings } from "@actorconsole/shared/actor-earnings";
+import { estimateActorEarnings, rollupEarnings } from "@actorconsole/shared/actor-earnings";
 import {
   BUILDER_METRICS,
   pricingEntries,
+  type ActorComparisonOverview,
   type BuilderActorDetail,
   type BuilderActorEntry,
   type BuilderActorSort,
+  type BuilderComparisonOverview,
   type BuilderLeaderboardEntry,
   type BuilderMetric,
   type BuilderMetricRanks,
@@ -419,6 +421,100 @@ export async function getBuildersForComparison(
           },
         ]
       : [];
+  });
+}
+
+export async function getBuilderComparisonOverview(
+  usernames: string[],
+  window: BuilderWindow,
+): Promise<BuilderComparisonOverview[]> {
+  const requested = [...new Set(usernames)].filter((username) => username !== "apify").slice(0, 5);
+  if (!requested.length) return [];
+  const actors = await db.storeActor.findMany({
+    where: { ...PUBLIC_CATALOG_ACTOR_WHERE, username: { in: requested } },
+    orderBy: [{ users30Days: "desc" }, { totalUsers: "desc" }],
+    select: {
+      username: true, ownerName: true, ownerPictureUrl: true,
+      firstPublishedAt: true, lastSeenAt: true, pricingInfos: true,
+      users7Days: true, users30Days: true, users90Days: true, totalUsers: true,
+      runs30Days: true, totalRuns: true,
+    },
+  });
+  const portfolios = new Map<string, typeof actors>();
+  for (const actor of actors) {
+    const portfolio = portfolios.get(actor.username);
+    if (portfolio) portfolio.push(actor);
+    else portfolios.set(actor.username, [actor]);
+  }
+  const cutoff = windowCutoff(window);
+  return requested.flatMap((username) => {
+    const portfolio = portfolios.get(username);
+    const owner = portfolio?.[0];
+    if (!portfolio || !owner) return [];
+
+    let activeUsers = 0;
+    let totalUsers = 0;
+    let recentRuns = 0;
+    let totalRuns = 0;
+    let knownRunCounters = 0;
+    let knownPublicationDates = 0;
+    let newActors = 0;
+    let lastUpdatedAt = owner.lastSeenAt;
+    for (const actor of portfolio) {
+      activeUsers += activeUsersForWindow(actor, window);
+      totalUsers += actor.totalUsers ?? 0;
+      recentRuns += actor.runs30Days ?? 0;
+      totalRuns += actor.totalRuns ?? 0;
+      if (actor.runs30Days !== null) knownRunCounters++;
+      if (actor.firstPublishedAt) {
+        knownPublicationDates++;
+        if (actor.firstPublishedAt >= cutoff) newActors++;
+      }
+      if (actor.lastSeenAt > lastUpdatedAt) lastUpdatedAt = actor.lastSeenAt;
+    }
+    return [{
+      username,
+      name: ownerDisplayName(owner.ownerName, username),
+      pictureUrl: owner.ownerPictureUrl,
+      actorCount: portfolio.length,
+      activeUsers,
+      totalUsers,
+      recentRuns,
+      totalRuns,
+      newActorCount: knownPublicationDates === portfolio.length ? newActors : null,
+      publicationDateCoverage: { known: knownPublicationDates, total: portfolio.length },
+      runCounterCoverage: { known: knownRunCounters, total: portfolio.length },
+      lastUpdatedAt,
+      earnings: rollupEarnings(portfolio.map(estimateActorEarnings)),
+    }];
+  });
+}
+
+export async function getActorComparisonOverview(
+  selections: Array<{ username: string; actorName: string }>,
+  window: BuilderWindow,
+): Promise<Array<{ username: string; actor: ActorComparisonOverview }>> {
+  if (!selections.length) return [];
+  const actors = await db.storeActor.findMany({
+    where: { ...PUBLIC_CATALOG_ACTOR_WHERE, OR: selections },
+    select: actorCoreSelect,
+  });
+  const byName = new Map(actors.map((actor) => [
+    `${actor.username}/${actor.actorName}`.toLowerCase(), actor,
+  ]));
+  return selections.flatMap(({ username, actorName }) => {
+    const actor = byName.get(`${username}/${actorName}`.toLowerCase());
+    if (!actor) return [];
+    return [{
+      username,
+      actor: {
+        ...actorEntry(actor, window),
+        categories: jsonStringArray(actor.categories),
+        pricing: pricingEntries(actor.pricingInfos),
+        bookmarks: actor.bookmarkCount ?? 0,
+        lastSeenAt: actor.lastSeenAt,
+      },
+    }];
   });
 }
 

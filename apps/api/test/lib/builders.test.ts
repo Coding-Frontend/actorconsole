@@ -26,8 +26,10 @@ vi.mock("../../src/lib/builder-earnings.js", () => ({ getBuilderEarnings: mocks.
 vi.mock("../../src/lib/public-cache.js", () => ({ publicCache: (load: unknown) => load }));
 
 import {
+  getActorComparisonOverview,
   getBuilderActorDetail,
   getBuilderComparisonHistory,
+  getBuilderComparisonOverview,
   getBuilderProfile,
   effectiveActorPicture,
   getBuildersForComparison,
@@ -96,6 +98,58 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("builder catalog availability and history", () => {
+  it("rolls up only the selected builder portfolios without reading the market or snapshots", async () => {
+    const recent = {
+      username: "alice", ownerName: "Alice", ownerPictureUrl: "https://images.apify.com/a.png",
+      firstPublishedAt: new Date("2026-10-25"), lastSeenAt: new Date("2026-10-25"),
+      pricingInfos: null, users7Days: 10, users30Days: 30, users90Days: 90,
+      totalUsers: 100, runs30Days: 0, totalRuns: 150,
+    };
+    mocks.actor.findMany.mockResolvedValueOnce([
+      recent,
+      { ...recent, firstPublishedAt: null, runs30Days: null, lastSeenAt: new Date("2026-10-26") },
+      { ...recent, username: "bob", ownerName: "Bob" },
+    ]);
+
+    const builders = await getBuilderComparisonOverview(["bob", "alice", "missing", "apify"], 90);
+    expect(builders).toEqual([
+      expect.objectContaining({ username: "bob", newActorCount: 1 }),
+      expect.objectContaining({
+        username: "alice", name: "Alice", pictureUrl: recent.ownerPictureUrl,
+        actorCount: 2, activeUsers: 180, totalUsers: 200, totalRuns: 300, recentRuns: 0,
+        newActorCount: null, runCounterCoverage: { known: 1, total: 2 },
+        lastUpdatedAt: new Date("2026-10-26"),
+        earnings: expect.objectContaining({ totalActors: 2 }),
+      }),
+    ]);
+    expect(mocks.actor.findMany).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      where: expect.objectContaining({ username: { in: ["bob", "alice", "missing"] }, isPublic: true }),
+    }));
+    expect(mocks.actor.groupBy).not.toHaveBeenCalled();
+    expect(mocks.earnings).not.toHaveBeenCalled();
+    expect(mocks.snapshots.findMany).not.toHaveBeenCalled();
+  });
+
+  it("loads selected public Actor values in one query without waiting for the Store or history", async () => {
+    const first = { username: "alice", actorName: "scraper" };
+    const second = { username: "apify", actorName: "crawler" };
+    const base = {
+      id: "actor", title: "Scraper", users7Days: 5, users30Days: 25, users90Days: 75,
+      pricingInfos: null, categories: ["DEVELOPER_TOOLS"], bookmarkCount: 12,
+    };
+    mocks.actor.findMany.mockResolvedValueOnce([{ ...base, ...second }, { ...base, ...first }]);
+    expect(await getActorComparisonOverview([first, second], 7)).toEqual([
+      { username: "alice", actor: expect.objectContaining({ name: "scraper", activeUsers: 5, bookmarks: 12 }) },
+      { username: "apify", actor: expect.objectContaining({ name: "crawler", activeUsers: 5 }) },
+    ]);
+    expect(mocks.actor.findMany).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      where: expect.objectContaining({ OR: [first, second], isPublic: true, isDeprecated: false }),
+      select: expect.not.objectContaining({ snapshots: expect.anything() }),
+    }));
+    expect(mocks.publicActor).not.toHaveBeenCalled();
+    expect(mocks.snapshots.findMany).not.toHaveBeenCalled();
+  });
+
   it("returns only public builder identities and logos for picker search", async () => {
     const picture = "https://images.apify.com/alice.png";
     mocks.actor.findMany.mockResolvedValueOnce([

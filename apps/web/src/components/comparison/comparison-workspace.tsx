@@ -19,6 +19,7 @@ export function ComparisonWorkspace({
   kind,
   window,
   history,
+  detailsPending = false,
   searchControl,
   onRemove,
   onWindowChange,
@@ -29,6 +30,7 @@ export function ComparisonWorkspace({
   kind: PublicCompareKind;
   window: number;
   history?: Promise<BuilderComparisonHistory>;
+  detailsPending?: boolean;
   searchControl: ReactNode;
   onRemove: (id: string) => void;
   onWindowChange: (days: 7 | 30 | 90) => void;
@@ -126,7 +128,11 @@ export function ComparisonWorkspace({
                     : undefined
                 }
               >
-                <MetricValue value={item.metrics[row.key]} format={row.format} fullText />
+                {detailsPending && (row.key === "rank" || row.key === "earningsRank") ? (
+                  <span className="text-muted-foreground">Loading rank…</span>
+                ) : (
+                  <MetricValue value={item.metrics[row.key]} format={row.format} fullText />
+                )}
               </span>
             </div>
           ))}
@@ -278,7 +284,13 @@ export function ComparisonWorkspace({
         </p>
       </section>
 
-      <ComparisonCharts items={items} kind={kind} window={window} history={history} />
+      <ComparisonCharts
+        items={items}
+        kind={kind}
+        window={window}
+        history={history}
+        historyPending={kind === "actor" && detailsPending}
+      />
 
       <section aria-label="Comparison details" className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

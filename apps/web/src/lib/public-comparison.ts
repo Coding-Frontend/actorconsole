@@ -2,7 +2,9 @@ import "server-only";
 import { getLogger } from "@actorconsole/shared";
 
 import {
+  getActorComparisonOverview,
   getBuilderActorForComparison,
+  getBuilderComparisonOverview,
   getBuildersForComparison,
   getBuilderComparisonHistory,
   searchActorsForComparison,
@@ -31,6 +33,32 @@ export function parseComparisonIds(value: string | string[] | null | undefined) 
 
 function builderUsernames(ids: string[]) {
   return ids.filter((id) => /^[\w.-]{1,100}$/.test(id));
+}
+
+function actorSelections(ids: string[]) {
+  return ids.flatMap((id) => {
+    const match = /^([\w.-]{1,100})\/([\w.-]{1,100})$/.exec(id);
+    return match ? [{ username: match[1], actorName: match[2] }] : [];
+  });
+}
+
+export async function loadPublicComparisonOverview(
+  kind: PublicCompareKind,
+  ids: string[],
+  window: BuilderWindow,
+): Promise<{ items: PublicCompareItem[]; missing: number }> {
+  const requested = parseComparisonIds(ids);
+  let items: PublicCompareItem[];
+  if (kind === "builder") {
+    const usernames = builderUsernames(requested);
+    const builders = usernames.length ? await getBuilderComparisonOverview(usernames, window) : [];
+    items = builders.map((builder) => builderCompareItem(builder, window));
+  } else {
+    const selections = actorSelections(requested);
+    const actors = selections.length ? await getActorComparisonOverview(selections, window) : [];
+    items = actors.map(({ username, actor }) => actorCompareItem(username, actor, window));
+  }
+  return { items, missing: requested.length - items.length };
 }
 
 export async function loadPublicBuilderHistory(
@@ -75,13 +103,7 @@ export async function loadPublicComparison(
           builderCompareItem(builder, window),
         )
       : await Promise.all(
-          requested.map(async (id): Promise<PublicCompareItem | null> => {
-            const slash = id.indexOf("/");
-            if (slash < 1) return null;
-            const username = id.slice(0, slash);
-            const actorName = id.slice(slash + 1);
-            if (!/^[\w.-]{1,100}$/.test(username) || !/^[\w.-]{1,100}$/.test(actorName))
-              return null;
+          actorSelections(requested).map(async ({ username, actorName }) => {
             const actor = await getBuilderActorForComparison(username, actorName, window);
             return actor && actor.isAvailable !== false
               ? actorCompareItem(username, actor, window)
@@ -95,6 +117,20 @@ export async function loadPublicComparison(
       item.history = history.get(item.username);
     }
   return { items, missing: requested.length - items.length };
+}
+
+export async function loadPublicComparisonDetails(
+  kind: PublicCompareKind,
+  ids: string[],
+  window: BuilderWindow,
+): Promise<PublicCompareItem[]> {
+  try {
+    const { items } = await loadPublicComparison(kind, ids, window, { includeHistory: false });
+    return items;
+  } catch (error) {
+    getLogger("web:comparison").error({ error }, "Could not load additional comparison details");
+    return [];
+  }
 }
 
 export async function searchPublicComparison(

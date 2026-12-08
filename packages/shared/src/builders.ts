@@ -62,6 +62,8 @@ export interface BuilderLeaderboardEntry {
   changes: Record<BuilderMetric, number | null>;
 }
 
+export type BuilderComparisonOverview = Omit<BuilderLeaderboardEntry, "bio" | "rank" | "changes">;
+
 export interface BuilderActorEntry {
   earnings?: ActorEarnings;
   id: string;
@@ -173,6 +175,9 @@ export interface BuilderActorDetail extends BuilderActorEntry {
   }>;
   relatedActors: BuilderActorEntry[];
 }
+
+export type ActorComparisonOverview = BuilderActorEntry &
+  Pick<BuilderActorDetail, "categories" | "pricing" | "bookmarks" | "lastSeenAt">;
 
 export function metricLabel(metric: BuilderMetric, window: BuilderWindow) {
   if (metric === "new-actors") return `New Actors (${window} days)`;

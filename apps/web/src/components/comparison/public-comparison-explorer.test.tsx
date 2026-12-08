@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicComparisonExplorer } from "./public-comparison-explorer";
 import type { PublicCompareItem } from "./public-comparison-items";
@@ -33,6 +33,32 @@ afterEach(() => {
 });
 
 describe("public comparison explorer", () => {
+  it("shows portfolio metrics immediately and fills in ranks independently", async () => {
+    let resolveDetails!: (items: PublicCompareItem[]) => void;
+    const details = new Promise<PublicCompareItem[]>((resolve) => { resolveDetails = resolve; });
+    render(
+      <PublicComparisonExplorer
+        items={[first, second]}
+        kind="builder"
+        window={30}
+        mode="page"
+        details={details}
+      />,
+    );
+    const overview = within(screen.getByRole("region", { name: "Overview metrics" }));
+    expect(overview.getByText("12")).toBeTruthy();
+    expect(overview.getAllByText("Loading rank…")).toHaveLength(2);
+
+    await act(async () => resolveDetails([
+      { ...first, metrics: { activeUsers: 999, rank: 123 } },
+      { ...second, metrics: { rank: 456 } },
+    ]));
+    expect(overview.getByText("123")).toBeTruthy();
+    expect(overview.getByText("456")).toBeTruthy();
+    expect(overview.getByText("12")).toBeTruthy();
+    expect(overview.queryByText("Loading rank…")).toBeNull();
+  });
+
   it("searches for another builder without leaving the comparison and preserves the period", async () => {
     vi.stubGlobal(
       "fetch",

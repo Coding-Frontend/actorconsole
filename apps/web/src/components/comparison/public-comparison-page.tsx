@@ -4,7 +4,11 @@ import { Suspense } from "react";
 import { PublicComparisonPageSelection } from "./public-comparison-provider";
 import { PublicComparisonExplorer } from "./public-comparison-explorer";
 import type { PublicCompareKind } from "./public-comparison-items";
-import { loadPublicBuilderHistory, loadPublicComparison } from "@/lib/public-comparison";
+import {
+  loadPublicBuilderHistory,
+  loadPublicComparisonDetails,
+  loadPublicComparisonOverview,
+} from "@/lib/public-comparison";
 import type { BuilderWindow } from "@actorconsole/shared/builders";
 import { HomeGridSection } from "@/components/marketing/home-grid";
 import { Alert } from "@/components/ui/alert";
@@ -39,11 +43,11 @@ export function PublicComparisonPage(props: Props) {
 }
 
 async function ComparisonContent({ kind, ids, window }: Props) {
+  const { items, missing } = await loadPublicComparisonOverview(kind, ids, window);
+  const foundIds = items.map(({ id }) => id);
   const history =
-    kind === "builder" && ids.length ? loadPublicBuilderHistory(ids, window) : undefined;
-  const { items, missing } = await loadPublicComparison(kind, ids, window, {
-    includeHistory: false,
-  });
+    kind === "builder" && foundIds.length ? loadPublicBuilderHistory(foundIds, window) : undefined;
+  const details = foundIds.length ? loadPublicComparisonDetails(kind, foundIds, window) : undefined;
   const noun = kind === "actor" ? "Actors" : "builders";
   const title =
     items.length === 2
@@ -92,6 +96,7 @@ async function ComparisonContent({ kind, ids, window }: Props) {
           kind={kind}
           window={window}
           history={history}
+          details={details}
           mode="page"
         />
       </div>

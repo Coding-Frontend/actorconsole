@@ -4,6 +4,7 @@ export const PUBLIC_CATALOG_TAG = "actorconsole-public-catalog";
 export const PUBLIC_CACHE_SECONDS = 60;
 export const PUBLIC_CATALOG_OPERATIONS = new Set([
   "summary", "comparison-builders", "comparison-history", "search-builders", "search-builder-identities",
+  "comparison-builder-overview", "comparison-actor-overview",
   "search-actors", "leaderboard", "profile", "actor", "comparison-actor", "research-categories",
   "research", "plan-features",
 ]);

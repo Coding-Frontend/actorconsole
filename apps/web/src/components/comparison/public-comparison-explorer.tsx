@@ -28,6 +28,7 @@ interface Props {
   kind: PublicCompareKind;
   window: BuilderWindow;
   history?: Promise<BuilderComparisonHistory>;
+  details?: Promise<PublicCompareItem[]>;
   mode: "drawer" | "page";
   onAdd?: (item: PublicCompareItem) => void;
   onRemove?: (id: string) => void;
@@ -45,6 +46,7 @@ export function PublicComparisonExplorer({
   kind,
   window,
   history,
+  details,
   mode,
   onAdd,
   onRemove,
@@ -58,16 +60,44 @@ export function PublicComparisonExplorer({
   const [searchError, setSearchError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [detailError, setDetailError] = useState("");
-  const [displayItems, setDisplayItems] = useState(items);
+  const [drawerItems, setDrawerItems] = useState(items);
+  const [pageDetails, setPageDetails] = useState<{
+    source: Promise<PublicCompareItem[]>;
+    items: PublicCompareItem[];
+  }>();
   const loadedKey = useRef("");
   const idsKey = items.map((item) => item.id).join("\n");
   const ids = useMemo(() => (idsKey ? idsKey.split("\n") : []), [idsKey]);
   const selected = useMemo(() => new Set(ids), [ids]);
   const rows = kind === "actor" ? actorComparisonRows : builderComparisonRows;
+  const detailsPending = Boolean(details && pageDetails?.source !== details);
+  const displayItems = mode === "drawer"
+    ? drawerItems
+    : pageDetails && pageDetails.source === details ? pageDetails.items : items;
 
   useEffect(() => {
-    setDisplayItems(items);
-  }, [items]);
+    if (mode === "drawer") setDrawerItems(items);
+  }, [items, mode]);
+
+  useEffect(() => {
+    if (!details) return;
+    let active = true;
+    void details.then((resolved) => {
+      if (!active) return;
+      const byId = new Map(resolved.map((item) => [item.id, item]));
+      const enriched = items.map((item) => {
+        const detail = byId.get(item.id);
+        if (!detail) return item;
+        if (kind === "actor") return detail;
+        const { rank, earningsRank } = detail.metrics;
+        return { ...item, metrics: { ...item.metrics, rank, earningsRank } };
+      });
+      setPageDetails({ source: details, items: enriched });
+    }, () => {
+      if (active) setPageDetails({ source: details, items });
+    });
+    return () => { active = false; };
+  }, [details, items, kind]);
 
   useEffect(() => {
     const key = `${kind}:${window}:${idsKey}`;
@@ -83,7 +113,7 @@ export function PublicComparisonExplorer({
       })
       .then((body) => {
         loadedKey.current = key;
-        setDisplayItems(body.items);
+        setDrawerItems(body.items);
         onReplace?.(kind, body.items);
         if (body.missing)
           toast.info(
@@ -186,7 +216,7 @@ export function PublicComparisonExplorer({
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Could not change the reporting period");
       loadedKey.current = `${kind}:${next}:${idsKey}`;
-      setDisplayItems(body.items);
+      setDrawerItems(body.items);
       onReplace?.(kind, body.items);
     } catch (error) {
       setDetailError(
@@ -349,6 +379,7 @@ export function PublicComparisonExplorer({
           kind={kind}
           window={window}
           history={history}
+          detailsPending={detailsPending}
           searchControl={searchControl}
           onRemove={remove}
           onWindowChange={(days) => void changeWindow(days)}
