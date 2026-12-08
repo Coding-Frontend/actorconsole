@@ -248,6 +248,22 @@ export function DocArticle({ guide }: { guide: DocGuide }) {
   return (
     <article className="text-graphite space-y-6 text-sm leading-relaxed">
       <p className="text-body-lg">{guide.summary}</p>
+      {guide.showContents && guide.sections?.length ? (
+        <nav aria-label="On this page" className="border-chalk border-y py-3">
+          <ul className="grid gap-x-5 sm:grid-cols-2">
+            {guide.sections.map((section) => (
+              <li key={section.id}>
+                <a
+                  href={`#${section.id}`}
+                  className="text-signal-orange block rounded-sm py-2 font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {section.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
       {guide.steps ? (
         <section id="steps" className="scroll-mt-28 space-y-3">
           <h2 className="font-display-tight text-carbon text-lg">Steps</h2>

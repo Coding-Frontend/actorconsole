@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findDocGuide } from "@/lib/documentation";
 import { DocArticle } from "./doc-article";
@@ -26,5 +26,22 @@ describe("concise documentation articles", () => {
     section.open = false;
     fireEvent(window, new Event("hashchange"));
     expect(section.open).toBe(true);
+  });
+
+  it("gives every comparison earnings topic an on-page destination", () => {
+    render(<DocArticle guide={findDocGuide("comparison-earnings")!} />);
+    const contents = screen.getByRole("navigation", { name: "On this page" });
+    const links = within(contents).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "#actor-estimates",
+      "#builder-estimates",
+      "#running-costs",
+      "#coverage",
+      "#pricing-models",
+    ]);
+    for (const link of links) {
+      const section = document.getElementById(link.getAttribute("href")!.slice(1));
+      expect(section?.querySelector("h2, summary")?.textContent).toBe(link.textContent);
+    }
   });
 });

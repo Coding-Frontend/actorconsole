@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { ComparisonAvatar, MetricValue, comparisonValuePresent, type ComparisonRow } from "./comparison-ui";
 import { ComparisonCharts } from "./comparison-charts";
 import { metricLeader } from "./comparison-chart-data";
+import { COMPARISON_EARNINGS_DOC } from "./comparison-paths";
 import type { BuilderComparisonHistory, PublicCompareItem, PublicCompareKind } from "./public-comparison-items";
 
 export function ComparisonWorkspace({
@@ -382,8 +383,14 @@ export function ComparisonWorkspace({
             </button>
           </div>
         ) : null}
-        <p className="text-xs text-muted-foreground">
-          — means the source has no published value. Zero is a published value.
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
+          <span>— means the source has no published value. Zero is a published value.</span>
+          <Link
+            href={`${COMPARISON_EARNINGS_DOC}#coverage`}
+            className="text-foreground underline underline-offset-4"
+          >
+            How coverage works
+          </Link>
         </p>
       </section>
     </div>

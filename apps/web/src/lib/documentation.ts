@@ -1,5 +1,6 @@
 import { PLAN_ACTOR_LIMITS, PLAN_MONTHLY_USER_LIMITS } from "@actorconsole/shared/plans";
 import { MCP_TOOL_NAMES } from "@actorconsole/shared/mcp";
+import { EARNINGS_POLICY } from "@actorconsole/shared/actor-earnings";
 
 export interface DocLink {
   label: string;
@@ -26,6 +27,7 @@ export interface DocGuide {
   steps?: string[];
   note?: string;
   sections?: DocSection[];
+  showContents?: boolean;
   links: DocLink[];
   reference?: "mcp" | "extension";
   keywords?: string[];
@@ -359,6 +361,7 @@ export const DOC_GUIDES: DocGuide[] = [
     ],
     links: [
       { label: "Open pricing calculator", href: "/dashboard/tools/pricing" },
+      { label: "Comparison earnings and costs", href: "/docs/comparison-earnings" },
       { label: "Open Actors", href: "/dashboard/actors" },
       { label: "Pricing tool reference", href: "/docs/mcp-tools" },
     ],
@@ -392,6 +395,7 @@ export const DOC_GUIDES: DocGuide[] = [
       { label: "Research keywords", href: "/dashboard/keywords" },
       { label: "Compare Actors", href: "/actors/compare" },
       { label: "Explore builders", href: "/builders" },
+      { label: "How comparison estimates work", href: "/docs/comparison-earnings" },
       { label: "Run an SEO audit", href: "/dashboard/tools/seo" },
     ],
     keywords: [
@@ -403,6 +407,65 @@ export const DOC_GUIDES: DocGuide[] = [
       "SEO",
       "ranking",
     ],
+  },
+  {
+    id: "comparison-earnings",
+    title: "Comparison earnings and costs",
+    group: "Research",
+    summary:
+      "Read the 30-day revenue scenarios in Actor and builder comparisons, see how running costs affect profit, and check which Actors are covered.",
+    showContents: true,
+    sections: [
+      {
+        id: "actor-estimates",
+        title: "Actor earnings estimates",
+        paragraphs: [
+          `ActorConsole combines public 30-day usage with current Store prices. Each scenario applies an assumed paying share and a ${EARNINGS_POLICY.creatorShare * 100}% creator share, before running costs.`,
+          "For example, 1,000 runs × 30% paying × 100 events × $0.001 per event × 80% yields a $24 central estimate.",
+        ],
+      },
+      {
+        id: "builder-estimates",
+        title: "Builder earnings estimates",
+        paragraphs: [
+          "Builder totals add each scenario across covered Actors. The per-Actor average, minimum, and maximum use their central estimates. Check coverage alongside the totals.",
+        ],
+      },
+      {
+        id: "running-costs",
+        title: "How running costs work",
+        paragraphs: [
+          "Check the Actor’s Apify Pricing tab for event charges and whether compute, storage, and proxies are billed separately. Pay-per-usage Actors charge for platform resources. Creator profit deducts creator-paid platform usage and external expenses from creator revenue. A $24 estimate leaves $15 before tax if those costs total $9.",
+        ],
+      },
+      {
+        id: "coverage",
+        title: "Missing values and coverage",
+        paragraphs: [
+          "A dash means the value is unavailable. Zero is a known value, including $0 in developer fees for pay-per-usage listings. Partial totals include only Actors with available values.",
+        ],
+      },
+      {
+        id: "pricing-models",
+        title: "Scenario inputs by pricing model",
+        collapsed: true,
+        items: [
+          `Low, central, and high scenarios assume paying shares of ${EARNINGS_POLICY.payingFractions.map((share) => `${share * 100}%`).join(", ")}, respectively. These assumptions describe scenarios. Actual paying usage comes from the owner’s report.`,
+          `Pay per event uses the published USD primary event or sole event and assumes ${EARNINGS_POLICY.unitsPerRun.map((units) => units.toLocaleString("en-US")).join(", ")} charges per paying run. An Apify start event counts once per paying run, and a separate published start fee is added to the primary event charge.`,
+          "Pay per result uses the published USD price per result and the same assumed units per paying run. Custom paid one-time events and stale rental listings have no current public estimate.",
+          "Other events, discounts, refunds, credits, and trials can affect what customers pay and what creators earn. Apify Console shows actual charges, creator earnings, and platform usage.",
+        ],
+      },
+    ],
+    links: [
+      { label: "Compare Actors", href: "/actors/compare" },
+      { label: "Compare builders", href: "/builders/compare" },
+      { label: "Read actual usage costs and revenue", href: "/docs/analytics-usage-costs" },
+      { label: "Track profit and external costs", href: "/docs/profitability" },
+      { label: "Apify Store pricing", href: "https://docs.apify.com/actors/store#pricing-models" },
+      { label: "Apify creator pricing and costs", href: "https://docs.apify.com/actors/monetize/pricing-and-costs" },
+    ],
+    keywords: ["how estimates work", "how costs work", "creator share", "paying share", "running costs", "partial totals"],
   },
   {
     id: "watchlists",
@@ -504,6 +567,7 @@ export const DOC_GUIDES: DocGuide[] = [
       { label: "Usage", href: "/dashboard/usage" },
       { label: "Costs", href: "/dashboard/costs" },
       { label: "Revenue", href: "/dashboard/revenue" },
+      { label: "Public comparison earnings and costs", href: "/docs/comparison-earnings" },
       { label: "Profitability guide", href: "/docs/profitability" },
     ],
     keywords: ["analytics", "coverage", "daily", "financial", "expenses", "UTC"],

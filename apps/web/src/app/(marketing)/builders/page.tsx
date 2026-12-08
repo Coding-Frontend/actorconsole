@@ -6,6 +6,7 @@ import { getLogger } from "@actorconsole/shared";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { LeaderboardControls } from "@/components/marketing/leaderboard-controls";
 import { PublicCompareButton } from "@/components/comparison/public-comparison-provider";
+import { COMPARISON_EARNINGS_DOC } from "@/components/comparison/comparison-paths";
 import { builderCompareItem } from "@/components/comparison/public-comparison-items";
 import { EarningsBand, EarningsMethod } from "@/components/intelligence/earnings-summary";
 import { Alert } from "@/components/ui/alert";
@@ -149,9 +150,12 @@ async function LeaderboardTable({ filters, page }: { filters: Filters; page: num
         <p>
           {metricLabel(filters.metric, filters.window)} ·{" "}
           {filters.direction === "asc" ? "Lowest first" : "Highest first"} ·{" "}
-          <a href="#earnings-method" className="underline underline-offset-4 hover:text-foreground">
+          <Link
+            href={`${COMPARISON_EARNINGS_DOC}#builder-estimates`}
+            className="underline underline-offset-4 hover:text-foreground"
+          >
             How revenue is estimated
-          </a>
+          </Link>
         </p>
       </div>
       <div

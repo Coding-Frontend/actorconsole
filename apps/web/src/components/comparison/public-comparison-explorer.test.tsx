@@ -33,6 +33,20 @@ afterEach(() => {
 });
 
 describe("public comparison explorer", () => {
+  it.each(["actor", "builder"] as const)("links %s comparisons to the relevant cost guide sections", (kind) => {
+    const item: PublicCompareItem = kind === "actor"
+      ? { ...first, kind, id: "first/example", title: "Example Actor" }
+      : first;
+    render(<PublicComparisonExplorer items={[item]} kind={kind} window={30} mode="page" />);
+
+    expect(screen.getByRole("link", { name: "How estimates work" }).getAttribute("href"))
+      .toBe(`/docs/comparison-earnings#${kind}-estimates`);
+    expect(screen.getByRole("link", { name: "How costs work" }).getAttribute("href"))
+      .toBe("/docs/comparison-earnings#running-costs");
+    expect(screen.getByRole("link", { name: "How coverage works" }).getAttribute("href"))
+      .toBe("/docs/comparison-earnings#coverage");
+  });
+
   it("shows portfolio metrics immediately and fills in ranks independently", async () => {
     let resolveDetails!: (items: PublicCompareItem[]) => void;
     const details = new Promise<PublicCompareItem[]>((resolve) => { resolveDetails = resolve; });

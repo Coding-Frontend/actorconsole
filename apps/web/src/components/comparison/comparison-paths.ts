@@ -2,6 +2,8 @@ import type { BuilderWindow } from "@actorconsole/shared/builders";
 
 export type ComparisonKind = "builder" | "actor";
 
+export const COMPARISON_EARNINGS_DOC = "/docs/comparison-earnings";
+
 const slugPattern = /^[\w.-]{1,100}$/;
 
 export function comparisonPath(kind: ComparisonKind, ids: string[]) {

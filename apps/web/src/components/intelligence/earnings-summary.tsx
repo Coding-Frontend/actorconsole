@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { EARNINGS_POLICY, type ActorEarnings } from "@actorconsole/shared/actor-earnings";
+import { COMPARISON_EARNINGS_DOC } from "@/components/comparison/comparison-paths";
 
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -117,14 +119,12 @@ export function EarningsMethod() {
           is not profit or a payout statement. Unknown prices or usage remain unavailable; portfolio
           totals include only covered Actors.
         </p>
-        <a
+        <Link
           className="inline-block underline underline-offset-4"
-          href="https://docs.apify.com/actors/publishing/monetize/pay-per-event"
-          target="_blank"
-          rel="noreferrer"
+          href={`${COMPARISON_EARNINGS_DOC}#running-costs`}
         >
-          Apify pricing and creator revenue documentation
-        </a>
+          Learn how running costs work
+        </Link>
       </div>
     </details>
   );

@@ -14,6 +14,7 @@ import { ComparisonPanel } from "./comparison-panel";
 import { ComparisonAvatar } from "./comparison-ui";
 import { ComparisonWorkspace } from "./comparison-workspace";
 import { COMPARISON_PRESETS } from "./comparison-presets";
+import { COMPARISON_EARNINGS_DOC } from "./comparison-paths";
 import {
   actorComparisonRows,
   builderComparisonRows,
@@ -432,10 +433,16 @@ export function PublicComparisonExplorer({
               " Per-Actor figures use the central estimate for covered Actors."}
           </span>
           <Link
-            href="/builders#earnings-method"
+            href={`${COMPARISON_EARNINGS_DOC}#${kind}-estimates`}
             className="text-foreground underline underline-offset-4"
           >
             How estimates work
+          </Link>
+          <Link
+            href={`${COMPARISON_EARNINGS_DOC}#running-costs`}
+            className="text-foreground underline underline-offset-4"
+          >
+            How costs work
           </Link>
         </p>
       ) : null}
