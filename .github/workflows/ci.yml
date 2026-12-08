@@ -150,12 +150,13 @@ jobs:
         env:
           DATABASE_URL: mysql://actorconsole:actorconsole@127.0.0.1:3306/actorconsole_billing_test
         run: pnpm --filter @actorconsole/db migrate:deploy
-      - name: Verify billing and security concurrency against MariaDB and Redis
+      - name: Verify billing, security concurrency, and earnings against MariaDB and Redis
         env:
           DATABASE_URL: mysql://actorconsole:actorconsole@127.0.0.1:3306/actorconsole_billing_test
           ACTORCONSOLE_BILLING_TEST_DATABASE_URL: mysql://actorconsole:actorconsole@127.0.0.1:3306/actorconsole_billing_test
           ACTORCONSOLE_BILLING_TEST_REDIS_URL: redis://127.0.0.1:6379
-        run: pnpm exec vitest run apps/api/test/billing-integrity.integration.test.ts apps/api/test/security-remediation.integration.test.ts
+          ACTORCONSOLE_EARNINGS_TEST_DATABASE_URL: mysql://actorconsole:actorconsole@127.0.0.1:3306/actorconsole_billing_test
+        run: pnpm exec vitest run apps/api/test/billing-integrity.integration.test.ts apps/api/test/security-remediation.integration.test.ts apps/api/test/lib/workspace-earnings.integration.test.ts
 
       - name: Migrate database queue regression database
         env:

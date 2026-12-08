@@ -1,14 +1,15 @@
 import { db } from "@actorconsole/db";
 import type { UserSession } from "@actorconsole/shared";
-import type {
-  DefaultDashboardPayload,
-  EarningsSummary,
+import {
+  DEFAULT_EARNINGS_DAYS,
+  type DefaultDashboardPayload,
+  type EarningsSummary,
 } from "@actorconsole/shared/default-dashboard";
 import { AppError } from "../middleware/error.js";
 import { dateQuery } from "./query.js";
-import { loadWorkspaceFinancialReport } from "./financial-report.js";
+import { loadWorkspaceEarnings } from "./workspace-earnings.js";
 
-type WorkspaceReport = Awaited<ReturnType<typeof loadWorkspaceFinancialReport>>["data"];
+type WorkspaceReport = Awaited<ReturnType<typeof loadWorkspaceEarnings>>;
 const DAY_MS = 86_400_000;
 
 function sumKnown(values: Array<number | null>): number | null {
@@ -27,22 +28,6 @@ function total(rows: EarningsSummary[]): EarningsSummary {
   };
 }
 
-function billingRevenue(report: WorkspaceReport, month: string): number | null {
-  const owner = report.accountUsage?.ownerMonetization as
-    | {
-        month?: string;
-        actors?: Array<{ earningsStats?: { totalRevenueUsd?: number } }>;
-      }
-    | undefined;
-  if (owner?.month !== month || !Array.isArray(owner.actors)) return null;
-  return sumKnown(
-    owner.actors.map((actor) => {
-      const value = actor.earningsStats?.totalRevenueUsd;
-      return typeof value === "number" && Number.isFinite(value) ? value : null;
-    }),
-  );
-}
-
 export async function loadDefaultDashboard(
   session: UserSession,
   params: { from?: string; to?: string },
@@ -57,7 +42,9 @@ export async function loadDefaultDashboard(
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
-  const from = dateQuery(params.from, "from") ?? new Date(today.getTime() - 29 * DAY_MS);
+  const from =
+    dateQuery(params.from, "from") ??
+    new Date(today.getTime() - (DEFAULT_EARNINGS_DAYS - 1) * DAY_MS);
   const to = dateQuery(params.to, "to") ?? today;
   if (from > to || (to.getTime() - from.getTime()) / DAY_MS >= 370)
     throw new AppError("invalid_query", "Choose a date range of 1 to 370 days", 400);
@@ -66,7 +53,7 @@ export async function loadDefaultDashboard(
   const billingMonth = today.toISOString().slice(0, 7);
   const profiles = await db.businessProfile.findMany({
     where: { userId: session.userId },
-    select: { id: true, name: true, plan: true },
+    select: { id: true, name: true },
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
   });
   if (profiles.length < 2)
@@ -82,14 +69,17 @@ export async function loadDefaultDashboard(
     const batch = profiles.slice(index, index + 4);
     const results = await Promise.allSettled(
       batch.map((profile) =>
-        loadWorkspaceFinancialReport({
-          session: { ...session, businessProfileId: profile.id, plan: profile.plan },
-          query: (key) => (key === "from" ? fromKey : key === "to" ? toKey : undefined),
+        loadWorkspaceEarnings({
+          userId: session.userId,
+          workspaceId: profile.id,
+          from,
+          to,
+          billingMonth,
         }),
       ),
     );
     results.forEach((result, offset) => {
-      reports.set(batch[offset]!.id, result.status === "fulfilled" ? result.value.data : null);
+      reports.set(batch[offset]!.id, result.status === "fulfilled" ? result.value : null);
     });
   }
   if ([...reports.values()].every((report) => report === null))
@@ -105,15 +95,11 @@ export async function loadDefaultDashboard(
   const dailyByWorkspace = new Map<string, Map<string, EarningsSummary>>();
   const workspaces = profiles.map((profile) => {
     const report = reports.get(profile.id);
-    const revenueDays = new Map(report?.revenue.daily.map((row) => [row.date, row]) ?? []);
-    const accountCosts = new Map(
-      report?.accountDailyCosts.map((row) => [row.date, row.usageCostUsd]) ?? [],
-    );
     const days = new Map<string, EarningsSummary>();
     for (const date of dates) {
-      const row = revenueDays.get(date);
-      const revenueUsd = row?.revenueCoveredDays ? row.revenueUsd : null;
-      const usageCostUsd = accountCosts.get(date) ?? (row?.costCoveredDays ? row.costUsd : null);
+      const row = report?.daily.get(date);
+      const revenueUsd = row?.revenueUsd ?? null;
+      const usageCostUsd = report?.accountCosts.get(date) ?? row?.costUsd ?? null;
       days.set(date, {
         revenueUsd,
         usageCostUsd,
@@ -128,18 +114,12 @@ export async function loadDefaultDashboard(
       id: profile.id,
       name: profile.name,
       ...summary,
-      currentBillingRevenueUsd: report ? billingRevenue(report, billingMonth) : null,
-      syncedAt: typeof report?.meta.syncedAt === "string" ? report.meta.syncedAt : null,
+      currentBillingRevenueUsd: report?.billingRevenueUsd ?? null,
+      syncedAt: report?.syncedAt ?? null,
       revenueAvailable: summary.revenueUsd !== null,
       usageAvailable: summary.usageCostUsd !== null,
       partial:
-        !report ||
-        summary.revenueUsd === null ||
-        summary.usageCostUsd === null ||
-        report.revenue.unavailableActors > 0 ||
-        report.revenue.coverage.failedActorSyncs > 0 ||
-        report.revenue.coverage.revenueCoveredRows < report.revenue.coverage.rows ||
-        report.revenue.coverage.costCoveredRows < report.revenue.coverage.rows,
+        !report || report.partial || summary.revenueUsd === null || summary.usageCostUsd === null,
     };
   });
   const daily = dates.map((date) => {

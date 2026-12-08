@@ -3,7 +3,7 @@ import type { UserSession } from "@actorconsole/shared";
 
 const { profiles, report } = vi.hoisted(() => ({ profiles: vi.fn(), report: vi.fn() }));
 vi.mock("@actorconsole/db", () => ({ db: { businessProfile: { findMany: profiles } } }));
-vi.mock("../../src/lib/financial-report.js", () => ({ loadWorkspaceFinancialReport: report }));
+vi.mock("../../src/lib/workspace-earnings.js", () => ({ loadWorkspaceEarnings: report }));
 import { loadDefaultDashboard } from "../../src/lib/default-dashboard.js";
 
 const session: UserSession = {
@@ -14,36 +14,11 @@ const session: UserSession = {
 };
 function data(revenueUsd: number | null, usageCostUsd: number | null, billing = 100) {
   return {
-    data: {
-      meta: { syncedAt: "2026-10-08T01:00:00Z" },
-      accountDailyCosts:
-        usageCostUsd === null ? [] : [{ date: "2026-10-07", usageCostUsd: usageCostUsd + 1 }],
-      accountUsage: {
-        ownerMonetization: {
-          month: "2026-10",
-          actors: [{ earningsStats: { totalRevenueUsd: billing } }],
-        },
-      },
-      revenue: {
-        daily: [
-          {
-            date: "2026-10-07",
-            revenueUsd: revenueUsd ?? 0,
-            costUsd: usageCostUsd ?? 0,
-            revenueCoveredDays: revenueUsd === null ? 0 : 1,
-            costCoveredDays: usageCostUsd === null ? 0 : 1,
-            runs: 3,
-          },
-        ],
-        unavailableActors: revenueUsd === null ? 1 : 0,
-        coverage: {
-          failedActorSyncs: 0,
-          rows: 1,
-          revenueCoveredRows: revenueUsd === null ? 0 : 1,
-          costCoveredRows: usageCostUsd === null ? 0 : 1,
-        },
-      },
-    },
+    syncedAt: "2026-10-08T01:00:00Z",
+    accountCosts: new Map(usageCostUsd === null ? [] : [["2026-10-07", usageCostUsd + 1]]),
+    daily: new Map([["2026-10-07", { revenueUsd, costUsd: usageCostUsd, runs: 3 }]]),
+    billingRevenueUsd: billing,
+    partial: revenueUsd === null || usageCostUsd === null,
   };
 }
 
@@ -63,16 +38,13 @@ describe("Default dashboard aggregation", () => {
   });
 
   it("combines owned workspaces by day, uses account costs, and preserves the active session", async () => {
-    report.mockImplementation(({ session: scope }) =>
-      Promise.resolve(scope.businessProfileId === "w1" ? data(10, 2, 100) : data(20, 3, 200)),
+    report.mockImplementation(({ workspaceId }) =>
+      Promise.resolve(workspaceId === "w1" ? data(10, 2, 100) : data(20, 3, 200)),
     );
     const result = await loadDefaultDashboard(session, { from: "2026-10-07", to: "2026-10-08" });
     expect(profiles).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "u1" } }));
-    expect(report.mock.calls.map(([input]) => input.session.businessProfileId)).toEqual([
-      "w1",
-      "w2",
-    ]);
-    expect(report.mock.calls[1]![0].session).toMatchObject({ userId: "u1", plan: "FREE" });
+    expect(report.mock.calls.map(([input]) => input.workspaceId)).toEqual(["w1", "w2"]);
+    expect(report.mock.calls[1]![0]).toMatchObject({ userId: "u1", billingMonth: "2026-10" });
     expect(session.businessProfileId).toBe("w1");
     expect(result.summary).toEqual({ revenueUsd: 30, usageCostUsd: 7, earningsUsd: 23, runs: 6 });
     expect(result.currentBillingRevenueUsd).toBe(300);
@@ -95,10 +67,9 @@ describe("Default dashboard aggregation", () => {
   });
 
   it("distinguishes reported zero from missing data and does not invent earnings", async () => {
-    report.mockImplementation(({ session: scope }) => {
-      const value = scope.businessProfileId === "w1" ? data(0, 2) : data(null, 4);
-      value.data.accountUsage = null as never;
-      return Promise.resolve(value);
+    report.mockImplementation(({ workspaceId }) => {
+      const value = workspaceId === "w1" ? data(0, 2) : data(null, 4);
+      return Promise.resolve({ ...value, billingRevenueUsd: null });
     });
     const result = await loadDefaultDashboard(session, { from: "2026-10-07", to: "2026-10-07" });
     expect(result.summary).toEqual({ revenueUsd: 0, usageCostUsd: 8, earningsUsd: -3, runs: 6 });
@@ -113,7 +84,7 @@ describe("Default dashboard aggregation", () => {
 
   it("does not subtract costs from a different day to invent earnings", async () => {
     const value = data(10, null);
-    value.data.accountDailyCosts.push({ date: "2026-10-08", usageCostUsd: 5 });
+    value.accountCosts.set("2026-10-08", 5);
     report.mockResolvedValue(value);
     const result = await loadDefaultDashboard(session, { from: "2026-10-07", to: "2026-10-08" });
     expect(result.summary).toMatchObject({ revenueUsd: 20, usageCostUsd: 10, earningsUsd: null });
@@ -164,10 +135,8 @@ describe("Default dashboard aggregation", () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it("ignores stale billing-month monetization", async () => {
-    const value = data(10, 2);
-    value.data.accountUsage.ownerMonetization.month = "2026-09";
-    report.mockResolvedValue(value);
+  it("keeps billing totals absent when no workspace has a current-month value", async () => {
+    report.mockResolvedValue({ ...data(10, 2), billingRevenueUsd: null });
     expect((await loadDefaultDashboard(session, {})).currentBillingRevenueUsd).toBeNull();
   });
 });

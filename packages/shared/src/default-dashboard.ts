@@ -1,5 +1,6 @@
 /** All Workspaces is an account-wide view, never a persisted workspace. */
 export const DEFAULT_DASHBOARD_PATH = "/dashboard/default";
+export const DEFAULT_EARNINGS_DAYS = 30;
 export const ALL_WORKSPACES_PUBLISHING_PATH = `${DEFAULT_DASHBOARD_PATH}/publishing`;
 
 export function isAllWorkspacesPath(pathname: string) {

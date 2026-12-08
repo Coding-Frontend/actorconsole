@@ -1,16 +1,9 @@
 import { db } from "@actorconsole/db";
 import type { UserSession } from "@actorconsole/shared";
-import type { ApifyActorMonetizationItem } from "@actorconsole/apify";
 import { AppError } from "../middleware/error.js";
-import { CACHE_MISS, cacheGet, cacheSet } from "./cache.js";
 import { dateQuery, stringQuery } from "./query.js";
 import { businessProfileScope } from "./business-profile.js";
-
-function jsonRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
+import { getAccountDailyCosts, getOwnerMonetization, loadFinancialAccountUsage } from "./financial-account-usage.js";
 
 function utcWeekStartKey(day: string) {
   const date = new Date(`${day}T00:00:00.000Z`);
@@ -119,18 +112,11 @@ export async function loadWorkspaceFinancialReport({
     },
     orderBy: { updatedAt: "desc" },
   });
-  const usageCacheKey = `workspace:${session.businessProfileId ?? session.userId}:apify-usage:v4`;
-  const [actors, accountUsageValue, persistedAccountUsage] = await Promise.all([
+  const [actors, { accountUsage, stale }] = await Promise.all([
     actorsPromise,
     focus === "usage"
-      ? Promise.resolve(CACHE_MISS)
-      : cacheGet<Record<string, unknown>>(usageCacheKey),
-    focus !== "usage" && session.businessProfileId
-      ? db.workspaceFinancialCache.findUnique({
-          where: { businessProfileId: session.businessProfileId },
-          select: { payload: true },
-        })
-      : Promise.resolve(null),
+      ? { accountUsage: null, stale: true }
+      : loadFinancialAccountUsage(session),
   ]);
   const selectedApifyActor = requestedApifyActorId
     ? actors.find((actor) => actor.apifyActorId === requestedApifyActorId)
@@ -202,28 +188,7 @@ export async function loadWorkspaceFinancialReport({
         })
       : Promise.resolve([]),
   ]);
-  const accountUsage =
-    accountUsageValue === CACHE_MISS
-      ? ((persistedAccountUsage?.payload as Record<string, unknown> | undefined) ?? null)
-      : accountUsageValue;
-  if (accountUsageValue === CACHE_MISS && accountUsage) {
-    // Rehydrate the hot cache from durable storage without delaying the
-    // cached-first response. A failed Redis write must not hide the report.
-    void cacheSet(usageCacheKey, accountUsage, 24 * 60 * 60).catch(() => undefined);
-  }
-  const ownerMonetization =
-    accountUsage &&
-    typeof accountUsage === "object" &&
-    "ownerMonetization" in accountUsage &&
-    accountUsage.ownerMonetization &&
-    typeof accountUsage.ownerMonetization === "object"
-      ? (accountUsage.ownerMonetization as {
-          month?: string;
-          actors?: ApifyActorMonetizationItem[];
-          coveredActors?: number;
-          failedActors?: number;
-        })
-      : null;
+  const ownerMonetization = getOwnerMonetization(accountUsage);
   const latestSyncAt = actors.reduce<Date | null>(
     (latest, actor) =>
       !actor.lastRunSyncAt || (latest && latest >= actor.lastRunSyncAt)
@@ -368,28 +333,7 @@ export async function loadWorkspaceFinancialReport({
     (left, right) =>
       left.date.localeCompare(right.date) || left.actorName.localeCompare(right.actorName),
   );
-  const accountDailyCosts = new Map<string, number>();
-  const accountUsageRecord = jsonRecord(accountUsage);
-  const calendarMonthRecord = jsonRecord(accountUsageRecord.calendarMonth);
-  const calendarDailyRecord = jsonRecord(calendarMonthRecord.dailyServiceUsage);
-  for (const [date, rawRows] of Object.entries(calendarDailyRecord)) {
-    if (!Array.isArray(rawRows)) continue;
-    const total = rawRows.reduce((sum, rawRow) => {
-      const row = jsonRecord(rawRow);
-      return sum + Number(row.amountAfterVolumeDiscountUsd ?? row.baseAmountUsd ?? 0);
-    }, 0);
-    accountDailyCosts.set(date.slice(0, 10), total);
-  }
-  const currentPeriodRecord = jsonRecord(accountUsageRecord.currentPeriod);
-  const currentUsageRecord = jsonRecord(currentPeriodRecord.usage);
-  const currentDailyRows = currentUsageRecord.dailyServiceUsages;
-  if (Array.isArray(currentDailyRows)) {
-    for (const rawRow of currentDailyRows) {
-      const row = jsonRecord(rawRow);
-      if (typeof row.date !== "string") continue;
-      accountDailyCosts.set(row.date.slice(0, 10), Number(row.totalUsageCreditsUsd ?? 0));
-    }
-  }
+  const accountDailyCosts = getAccountDailyCosts(accountUsage);
   const workspaceDailyWeights = new Map<
     string,
     { directCostUsd: number; runs: number; actorRows: number }
@@ -742,7 +686,7 @@ export async function loadWorkspaceFinancialReport({
     latestSyncAt?.toISOString() ?? accountUsage?.syncedAt ?? revenueSyncedAt?.toISOString() ?? null;
   const responseMeta = {
     cached: Boolean(accountUsage) || actors.length > 0,
-    stale: accountUsageValue === CACHE_MISS,
+    stale,
     syncedAt: responseSyncedAt,
     requestId: responseRequestId,
     retryAfterSeconds: null,
