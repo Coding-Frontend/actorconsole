@@ -1,8 +1,10 @@
-# ActorConsole on Cloudflare Pages
+# ActorConsole Cloudflare storage and Pages reference
 
-The Git-connected `actorconsole-git` Pages project serves the Next.js frontend. The Pages build serves the full app on `actorconsole.com` using the existing API at `api.actorconsole.com`. Requests for `www.actorconsole.com` redirect to the apex and preserve the path and query. On `actorconsole-git.pages.dev` and `cf-preview.actorconsole.com`, the app serves public reads, blocks account access and writes, and sets `noindex`.
+Production Next.js, API and the background worker run on the VPS. See the [VPS deployment runbook](../deployment.instructions.md). Website logos use the private R2 bucket described below.
 
-## Frontend deployment
+## Historical Pages deployment
+
+The Git-connected `actorconsole-git` Pages project previously served the Next.js frontend using the VPS API. The Pages preview environment was read-only and set `noindex`.
 
 Cloudflare Pages builds and publishes pushes to `main` from `Coding-Frontend/actorconsole`. Preview branch builds are disabled. The Pages build root is `apps/web` so it loads `wrangler.json`. The build command moves to the repository root, installs the frozen lockfile with Node 22 and pnpm 9.15.0, builds `@actorconsole/shared`, and runs `@actorconsole/web`'s `build:pages` script. The output directory is `dist-pages` relative to the Pages build root.
 
@@ -36,7 +38,7 @@ node_modules/.bin/tsx scripts/backfill-website-logos-r2.ts --verify
 
 For the storage rollout, set `WEBSITE_LOGO_STORAGE_BACKEND=r2-mirror` on the API and worker to retain a filesystem copy of new logos. Run the verification again after both services restart. Use `filesystem` to return to the local volume during the transition. A deployment with a verified copy and no persistent volume can use `r2`.
 
-Production uses `r2` for website logos. The API and background worker use the private `actorconsole-website-logos` bucket. On November 14, 2026, the migration verified the byte count and SHA-256 checksum of all 3,679 database-referenced logos. The VPS volume still contains the files copied during the migration. Backfill any subsequent R2 writes to the volume before using it as the primary store.
+Set `WEBSITE_LOGO_STORAGE_BACKEND=r2` on both production services and leave `WEBSITE_LOGO_PUBLIC_BASE_URL` empty for private delivery through the API. Before retiring local logo copies, verify all database-referenced files against R2 and exercise the public logo endpoint with the API running in R2-only mode. Restore the current objects from R2 before switching back to filesystem storage.
 
 The API answers repeat logo requests from a small in-memory cache and replies `304 Not Modified` when the browser already has the version. To serve logos straight from Cloudflare instead, connect a custom domain to the bucket and set `WEBSITE_LOGO_PUBLIC_BASE_URL` (for example `https://logos.actorconsole.com`) on the API. Logo requests then redirect there. Leave it empty to keep the bucket private.
 
