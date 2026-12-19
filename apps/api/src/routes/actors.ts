@@ -49,6 +49,12 @@ import {
   loadFinancialDashboardTable,
 } from "../lib/financial-dashboard.js";
 import { businessProfileScope } from "../lib/business-profile.js";
+import {
+  hasApiCapability,
+  hasConsoleCapability,
+  requireApiCapability,
+  requireConsoleCapability,
+} from "../lib/apify-capabilities.js";
 import type { AppEnv } from "../app.js";
 
 // Dashboard detail reads return the database record immediately. A short
@@ -765,6 +771,19 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
       if (!apify) {
         throw new AppError("apify_api_key_required", "Add an Apify API key to refresh usage", 409);
       }
+      const apiAvailable = hasApiCapability(apify);
+      const consoleAvailable = hasConsoleCapability(apify);
+      let credentialIssue: { code: string; message: string } | null = !apiAvailable
+        ? {
+            code: "apify_api_key_required",
+            message: "Add an Apify API key to refresh account-wide usage, costs, and revenue.",
+          }
+        : !consoleAvailable
+          ? {
+              code: "apify_console_required",
+              message: "Connect Apify Console to refresh account-wide usage, costs, and revenue.",
+            }
+          : null;
 
       const now = new Date();
       // Keep the same twelve-month window as account usage. This lets the
@@ -778,8 +797,8 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
       const nextMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
       const historyStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
       const [currentUsageResult, limitsResult] = await Promise.allSettled([
-        apify.getAccountMonthlyUsage(),
-        apify.getAccountLimits(),
+        apiAvailable ? apify.getAccountMonthlyUsage() : Promise.resolve(null),
+        apiAvailable ? apify.getAccountLimits() : Promise.resolve(null),
       ] as const);
 
       type MonthlyUsage = Awaited<ReturnType<(typeof apify)["getMonthlyUsages"]>>;
@@ -805,29 +824,30 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
       let unavailable = [currentUsageResult, limitsResult].filter(
         (result) => result.status === "rejected",
       ).length;
-      let credentialIssue: { code: string; message: string } | null = null;
 
-      try {
-        const accountMatch = await validateUserApifyAccountMatch(
-          session.userId,
-          session.businessProfileId,
-        );
-        if (accountMatch.matches === false) {
+      if (!credentialIssue) {
+        try {
+          const accountMatch = await validateUserApifyAccountMatch(
+            session.userId,
+            session.businessProfileId,
+          );
+          if (accountMatch.matches === false) {
+            credentialIssue = {
+              code: APIFY_ACCOUNT_MISMATCH_CODE,
+              message:
+                accountMatch.message ??
+                "The Apify API key and Console publishing credentials belong to different accounts.",
+            };
+          }
+        } catch (error) {
           credentialIssue = {
-            code: APIFY_ACCOUNT_MISMATCH_CODE,
+            code: "APIFY_CONSOLE_AUTHENTICATION_FAILED",
             message:
-              accountMatch.message ??
-              "The Apify API key and Console publishing credentials belong to different accounts.",
+              error instanceof Error
+                ? error.message
+                : "Apify Console authentication failed. Update the publishing credential.",
           };
         }
-      } catch (error) {
-        credentialIssue = {
-          code: "APIFY_CONSOLE_AUTHENTICATION_FAILED",
-          message:
-            error instanceof Error
-              ? error.message
-              : "Apify Console authentication failed. Update the publishing credential.",
-        };
       }
 
       if (!credentialIssue) {
@@ -1570,6 +1590,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
         ? await getUserApifyClient(session.userId, session.businessProfileId)
         : await getUserApifyClient(session.userId);
       if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+      requireApiCapability(apify, "Add an Apify API key to rename this Actor.");
       const updated = await apify.updateActorMetadata(actorRow.apifyActorId, {
         title,
       });
@@ -1601,6 +1622,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
         ? await getUserApifyClient(session.userId, session.businessProfileId)
         : await getUserApifyClient(session.userId);
       if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+      requireApiCapability(apify, "Add an Apify API key to generate listing copy.");
 
       const actor = await apify.getActor(apifyActorId);
       if (!actor) throw new AppError("not_found", `Actor ${apifyActorId} not found`, 404);
@@ -1719,6 +1741,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
         ? await getUserApifyClient(session.userId, session.businessProfileId)
         : await getUserApifyClient(session.userId);
       if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+      requireApiCapability(apify, "Add an Apify API key to update listing copy.");
 
       let updated;
       try {
@@ -1794,6 +1817,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
         ? await getUserApifyClient(session.userId, session.businessProfileId)
         : await getUserApifyClient(session.userId);
       if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+      requireConsoleCapability(apify, "Connect Apify Console to send category feedback.");
       const result = await apify.submitActorCategoriesFeedback(
         apifyActorId,
         c.req.valid("json").details,
@@ -1822,6 +1846,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
       ? await getUserApifyClient(session.userId, session.businessProfileId)
       : await getUserApifyClient(session.userId);
     if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+    requireApiCapability(apify, "Add an Apify API key to load pricing recommendations.");
     const actor = await apify.getActor(apifyActorId);
     if (!actor) throw new AppError("not_found", `Actor ${apifyActorId} not found`, 404);
 
@@ -1932,6 +1957,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
         ? await getUserApifyClient(session.userId, session.businessProfileId)
         : await getUserApifyClient(session.userId);
       if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+      requireConsoleCapability(apify, "Connect Apify Console to load owner analytics.");
       const month = c.req.valid("query").month ?? new Date().toISOString().slice(0, 7) + "-01";
       const analytics = await apify.getActorAnalytics([apifyActorId], month);
       return c.json({ ok: true, data: analytics });
@@ -1949,7 +1975,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
     });
     if (!actor) throw new AppError("not_found", `Actor ${apifyActorId} not found`, 404);
     const apify = await getUserApifyClient(session.userId, session.businessProfileId);
-    const live = apify ? await apify.getActor(apifyActorId) : null;
+    const live = apify && hasApiCapability(apify) ? await apify.getActor(apifyActorId) : null;
     const periods = live?.pricingInfos ?? [];
     return c.json({
       ok: true,
@@ -2011,6 +2037,7 @@ export const actorRoutes: Hono<AppEnv> = new Hono<AppEnv>()
         ? await getUserApifyClient(session.userId, session.businessProfileId)
         : await getUserApifyClient(session.userId);
       if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+      requireApiCapability(apify, "Add an Apify API key to update Actor pricing.");
 
       const pricingUpdate = await apify
         .appendActorPricing(apifyActorId, {

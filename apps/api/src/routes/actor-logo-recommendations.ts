@@ -18,6 +18,7 @@ import { businessProfileScope } from "../lib/business-profile.js";
 import { booleanQuery, enumQuery, integerQuery, limitQuery, stringQuery } from "../lib/query.js";
 import { recordUserAudit } from "../lib/user-audit.js";
 import { assertApiKeyActorScope } from "../middleware/api-key-scope.js";
+import { requireApiCapability } from "../lib/apify-capabilities.js";
 import type { AppEnv } from "../app.js";
 
 const recommendationStatuses = ["PENDING", "APPLIED", "DISMISSED", "SUPERSEDED"] as const;
@@ -278,7 +279,12 @@ export const actorLogoRecommendationRoutes = new Hono<AppEnv>()
       applied = await applyActorLogoRecommendation({
         recommendationId: c.req.param("id"),
         actorWhere: workspaceActorScope(session),
-        getApify: () => apifyClientFor(session),
+        getApify: async () => {
+          const client = await apifyClientFor(session);
+          if (!client) return null;
+          requireApiCapability(client, "Add an Apify API key to apply logo recommendations.");
+          return client;
+        },
         readLogo: readWebsiteLogo,
       });
     } catch (error) {
@@ -309,7 +315,8 @@ export const actorLogoRecommendationRoutes = new Hono<AppEnv>()
       throw new AppError("workspace_required", "Select a workspace before applying logos", 400);
     }
     const ids = [...new Set(c.req.valid("json").ids)];
-    if (!(await apifyClientFor(session))) {
+    const apify = await apifyClientFor(session);
+    if (!apify) {
       throw new AppError(
         "apify_publishing_credentials_required",
         "Reconnect your Apify publishing credential before applying logos",
@@ -317,6 +324,7 @@ export const actorLogoRecommendationRoutes = new Hono<AppEnv>()
         { link: "/dashboard/apify" },
       );
     }
+    requireApiCapability(apify, "Add an Apify API key to apply logo recommendations.");
     const batch = await db.$transaction(async (tx) => {
       const created = await tx.actorLogoApplyBatch.create({
         data: { userId: session.userId, businessProfileId, total: 0 },

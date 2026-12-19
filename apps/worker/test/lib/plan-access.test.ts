@@ -29,7 +29,7 @@ describe("queued workspace workflow eligibility", () => {
       apifyMonthlyUsers: 500,
       planUsageCheckedAt: new Date(),
     });
-    getClient.mockResolvedValue({ listMyActors });
+    getClient.mockResolvedValue({ hasApiToken: () => true, listMyActors });
     listMyActors.mockResolvedValue([]);
   });
   it("allows Free jobs at both limits", async () => {
@@ -80,5 +80,16 @@ describe("queued workspace workflow eligibility", () => {
     });
     getClient.mockResolvedValue(null);
     await expect(assertWorkspacePlanAccess("u1", "bp1")).rejects.toThrow("verify workspace usage");
+  });
+  it("does not execute workflows with console-only credentials", async () => {
+    profile.mockResolvedValue({
+      plan: "FREE",
+      apifyActorCount: 2,
+      apifyMonthlyUsers: 100,
+      planUsageCheckedAt: null,
+    });
+    getClient.mockResolvedValue({ hasApiToken: () => false, listMyActors });
+    await expect(assertWorkspacePlanAccess("u1", "bp1")).rejects.toThrow("verify workspace usage");
+    expect(listMyActors).not.toHaveBeenCalled();
   });
 });

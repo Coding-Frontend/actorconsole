@@ -4,10 +4,16 @@ import { describe, expect, it } from "vitest";
 import {
   absoluteUrl,
   createPageMetadata,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
   serializeJsonLd,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
   SITE_URL,
   siteImageSrc,
   siteStructuredData,
+  SOCIAL_IMAGES,
 } from "./seo";
 
 describe("public search and sharing metadata", () => {
@@ -36,7 +42,16 @@ describe("public search and sharing metadata", () => {
       siteName: "ActorConsole",
       type: "website",
       images: [
-        { url: `${SITE_URL}/images/og/features.png`, width: 1200, height: 630, type: "image/png" },
+        {
+          url: `${SITE_URL}/images/og/features.png`,
+          ...(SITE_URL.startsWith("https://")
+            ? { secureUrl: `${SITE_URL}/images/og/features.png` }
+            : {}),
+          width: OG_IMAGE_WIDTH,
+          height: OG_IMAGE_HEIGHT,
+          type: "image/png",
+          alt: "Features · ActorConsole",
+        },
       ],
     });
     expect(meta.twitter).toMatchObject({
@@ -113,15 +128,45 @@ describe("public search and sharing metadata", () => {
     expect(JSON.parse(encoded).headline).toBe("</script><script>alert(1)</script>");
   });
 
-  it("ships all share images as compact, publicly served 1200×630 PNG files", () => {
+  it("publishes a WhatsApp-ready home share card with an explicit secure image", () => {
+    const meta = createPageMetadata({
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      path: "/",
+      image: "home",
+    });
+    expect(meta.openGraph?.images).toEqual([
+      expect.objectContaining({
+        url: absoluteUrl("/images/og/home.png"),
+        ...(SITE_URL.startsWith("https://")
+          ? { secureUrl: absoluteUrl("/images/og/home.png") }
+          : {}),
+        width: OG_IMAGE_WIDTH,
+        height: OG_IMAGE_HEIGHT,
+        type: "image/png",
+        alt: `${SITE_TITLE} · ${SITE_NAME}`,
+      }),
+    ]);
+    expect(meta.twitter).toMatchObject({
+      card: "summary_large_image",
+      images: [{ url: absoluteUrl("/images/og/home.png") }],
+    });
+  });
+
+  it("ships all share images as compact 1200×630 RGB PNGs within WhatsApp's preview limit", () => {
     const directory = resolve(__dirname, "../../public/images/og");
     const images = readdirSync(directory).filter((name) => name.endsWith(".png"));
-    expect(images).toHaveLength(18);
+    expect(images.sort()).toEqual(SOCIAL_IMAGES.map((name) => `${name}.png`).sort());
     for (const name of images) {
       const data = readFileSync(`${directory}/${name}`);
       expect(data.subarray(1, 4).toString()).toBe("PNG");
-      expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([1200, 630]);
-      expect(data.length).toBeLessThan(1_000_000);
+      expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([
+        OG_IMAGE_WIDTH,
+        OG_IMAGE_HEIGHT,
+      ]);
+      // Color type 2 = truecolor RGB (no alpha channel that could turn black in previews).
+      expect(data[25]).toBe(2);
+      expect(data.length).toBeLessThan(300_000);
     }
   });
 });

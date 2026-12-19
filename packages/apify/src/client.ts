@@ -211,6 +211,11 @@ export class ApifyClientWrapper {
     return Boolean(this.apiToken);
   }
 
+  /** Whether a Console UI token or cookies are available. */
+  hasConsoleAuth(): boolean {
+    return Boolean(this.uiToken || this.cookies);
+  }
+
   /**
    * Validate the API credential at the capability boundary used by Actor
    * inventory and publishing. `getMe()` alone can succeed for a restricted
@@ -1468,10 +1473,6 @@ export class ApifyClientWrapper {
       if (this.apiToken) await this.reportCredentialError("api", mapped, false);
       throw mapped;
     }
-  }
-
-  private hasConsoleAuth(): boolean {
-    return Boolean(this.uiToken || this.cookies);
   }
 
   private async apiRequest<T = unknown>(

@@ -1,4 +1,6 @@
 import { authenticatedServerFetch } from "@/lib/server-api";
+import { apiErrorCode, redirectForApiErrorCode } from "@/lib/server-page-response";
+import { DashboardUnavailablePanel } from "@/components/dashboard/dashboard-unavailable-panel";
 import { ApifyConnect } from "@/components/dashboard/apify-connect";
 import { ApifyWorkspaceSettingsSelection } from "@/components/dashboard/apify-workspace-settings-selection";
 import { ApifyOperationsSummaryLoader } from "@/components/dashboard/apify-operations-summary";
@@ -10,28 +12,63 @@ import { PlugZap, ShieldCheck } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-workbench";
 
 export default async function ApifyConnectionPage() {
-  const response = await authenticatedServerFetch("/apify/status");
-  if (!response.ok) throw new Error("Could not load the Apify connection");
-  const status = (await response.json()).data as {
-    connected: boolean;
-    apifyUserId?: string;
-    accountType?: "PERSONAL" | "ORGANIZATION" | null;
-    username?: string | null;
-    uiTokenConfigured?: boolean;
-    cookiesConfigured?: boolean;
-    apiKeyConfigured?: boolean;
-    apiTokenStatus?: string;
-    uiTokenStatus?: string;
-    cookiesStatus?: string;
-    validatedAt?: string | null;
-    validationError?: string | null;
-    apiOperationsAvailable?: boolean;
-    consoleOperationsAvailable?: boolean;
-    actorPublishingAvailable?: boolean;
-    activeConsoleCredential?: "uiToken" | "cookies" | null;
-    credentialMode?: "FULL" | "API_ONLY" | "PUBLISHING_ONLY" | "LIMITED";
-    extensionEnabled?: boolean;
-  };
+  let response: Response;
+  try {
+    response = await authenticatedServerFetch("/apify/status");
+  } catch {
+    return (
+      <DashboardUnavailablePanel
+        eyebrow="Apify connection"
+        title="Connection status is temporarily unavailable"
+        description="The workspace service did not respond in time. Saved credentials are not changed; try loading the connection status again."
+        retryHref="/dashboard/apify"
+      />
+    );
+  }
+  if (!response.ok) {
+    redirectForApiErrorCode(await apiErrorCode(response));
+    return (
+      <DashboardUnavailablePanel
+        eyebrow="Apify connection"
+        title="Connection status is temporarily unavailable"
+        description="The workspace service could not load this workspace's Apify status. Saved credentials are not changed."
+        retryHref="/dashboard/apify"
+      />
+    );
+  }
+  const body = await response.json().catch(() => null);
+  const status = body?.data as
+    | {
+        connected: boolean;
+        apifyUserId?: string;
+        accountType?: "PERSONAL" | "ORGANIZATION" | null;
+        username?: string | null;
+        uiTokenConfigured?: boolean;
+        cookiesConfigured?: boolean;
+        apiKeyConfigured?: boolean;
+        apiTokenStatus?: string;
+        uiTokenStatus?: string;
+        cookiesStatus?: string;
+        validatedAt?: string | null;
+        validationError?: string | null;
+        apiOperationsAvailable?: boolean;
+        consoleOperationsAvailable?: boolean;
+        actorPublishingAvailable?: boolean;
+        activeConsoleCredential?: "uiToken" | "cookies" | null;
+        credentialMode?: "FULL" | "API_ONLY" | "PUBLISHING_ONLY" | "LIMITED";
+        extensionEnabled?: boolean;
+      }
+    | undefined;
+  if (!status || typeof status.connected !== "boolean") {
+    return (
+      <DashboardUnavailablePanel
+        eyebrow="Apify connection"
+        title="Connection status is temporarily unavailable"
+        description="The workspace service returned an unexpected response. Saved credentials are not changed."
+        retryHref="/dashboard/apify"
+      />
+    );
+  }
   const publishingConfigured = status.uiTokenConfigured || status.cookiesConfigured;
   const activeConsoleCredential =
     status.activeConsoleCredential ??

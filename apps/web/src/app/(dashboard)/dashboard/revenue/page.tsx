@@ -1,9 +1,14 @@
 import { workspaceApifyRequiredPage } from "@/components/dashboard/workspace-apify-required-page";
+import { DashboardUnavailablePanel } from "@/components/dashboard/dashboard-unavailable-panel";
 import { FinancialAnalyticsPage } from "@/components/dashboard/financial-analytics-page";
 import { UsageAccountDataRefresher } from "@/components/dashboard/usage-account-data-refresher";
 import { UsageSyncButton } from "@/components/dashboard/usage-sync-button";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-workbench";
-import { financialLastSynchronizedAt, loadFinancialDashboard } from "@/lib/financial-dashboard";
+import {
+  financialLastSynchronizedAt,
+  financialRetryHref,
+  loadFinancialDashboard,
+} from "@/lib/financial-dashboard";
 import { Search } from "lucide-react";
 
 export default async function RevenuePage({
@@ -13,7 +18,26 @@ export default async function RevenuePage({
 }) {
   const setup = await workspaceApifyRequiredPage("Revenue");
   if (setup) return setup;
-  const payload = await loadFinancialDashboard("revenue", await searchParams);
+  const params = await searchParams;
+  const result = await loadFinancialDashboard("revenue", params);
+  if (!result.ok) {
+    return (
+      <div className="space-y-6">
+        <DashboardPageHeader
+          context="Actor monetization"
+          title="Revenue"
+          description="Compare creator revenue, direct and allocated cost, profit, and margin for every Actor and day."
+          breadcrumbs={[{ label: "Operations" }, { label: "Revenue" }]}
+        />
+        <DashboardUnavailablePanel
+          title="Revenue analytics are temporarily unavailable"
+          description={result.message}
+          retryHref={financialRetryHref("revenue", params)}
+        />
+      </div>
+    );
+  }
+  const payload = result.payload;
   const synchronizedAt = financialLastSynchronizedAt(payload, "revenue");
   return (
     <div className="space-y-6">

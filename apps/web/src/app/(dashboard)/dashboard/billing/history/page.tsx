@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { authenticatedServerFetch } from "@/lib/server-api";
+import {
+  isTransientApiStatus,
+  redirectForApiErrorCode,
+} from "@/lib/server-page-response";
+import { DashboardUnavailablePanel } from "@/components/dashboard/dashboard-unavailable-panel";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-workbench";
 import { PaymentHistory, type BillingPayment } from "@/components/dashboard/payment-history";
 import { normalizePageSize } from "@/lib/page-size";
@@ -18,16 +23,60 @@ export default async function PaymentHistoryPage({
       ? requestedPage
       : 1;
   const limit = normalizePageSize(params.limit);
-  const response = await authenticatedServerFetch(
-    `/account/billing-overview?page=${page}&limit=${limit}`,
-  );
-  if (!response.ok) throw new Error("Could not load payment history from the API");
-  const body = await response.json();
-  const data = body.data as {
-    workspace: { name: string };
-    payments: BillingPayment[];
-    paymentsPagination: { total: number; page: number; limit: number };
-  };
+  const retryHref = `/dashboard/billing/history?page=${page}&limit=${limit}`;
+  let response: Response;
+  try {
+    response = await authenticatedServerFetch(
+      `/account/billing-overview?page=${page}&limit=${limit}`,
+    );
+  } catch {
+    return (
+      <DashboardUnavailablePanel
+        title="Payment history is temporarily unavailable"
+        description="The workspace service did not respond in time. Your billing settings and other account pages are still available."
+        retryHref={retryHref}
+      />
+    );
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const code = typeof body?.error?.code === "string" ? body.error.code : null;
+    if (code === "workspace_required") {
+      redirect(`/dashboard/onboarding?callbackUrl=${encodeURIComponent(retryHref)}`);
+    }
+    redirectForApiErrorCode(code);
+    if (isTransientApiStatus(response.status)) {
+      return (
+        <DashboardUnavailablePanel
+          title="Payment history is temporarily unavailable"
+          description="The workspace service did not respond in time. Your billing settings and other account pages are still available."
+          retryHref={retryHref}
+        />
+      );
+    }
+    throw new Error(`Could not load payment history from the API (${response.status})`);
+  }
+  const data = body?.data as
+    | {
+        workspace: { name: string };
+        payments: BillingPayment[];
+        paymentsPagination: { total: number; page: number; limit: number };
+      }
+    | undefined;
+  if (
+    !data?.workspace ||
+    !Array.isArray(data.payments) ||
+    !data.paymentsPagination ||
+    typeof data.paymentsPagination.total !== "number"
+  ) {
+    return (
+      <DashboardUnavailablePanel
+        title="Payment history is temporarily unavailable"
+        description="The workspace service returned an unexpected response. Try loading payment history again."
+        retryHref={retryHref}
+      />
+    );
+  }
   const lastPage = Math.max(1, Math.ceil(data.paymentsPagination.total / limit));
   if (page > lastPage) redirect(`/dashboard/billing/history?page=${lastPage}&limit=${limit}`);
   return (

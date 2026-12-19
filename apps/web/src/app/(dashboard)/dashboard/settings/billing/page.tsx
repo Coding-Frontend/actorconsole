@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authenticatedServerFetch } from "@/lib/server-api";
+import { isTransientApiStatus, redirectForApiErrorCode } from "@/lib/server-page-response";
+import { DashboardUnavailablePanel } from "@/components/dashboard/dashboard-unavailable-panel";
 import { BillingCard } from "@/components/dashboard/billing-card";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-workbench";
 
@@ -15,45 +17,77 @@ export default async function BillingPage({
   const billingDestination =
     query?.interval === "year" ? "/dashboard/billing?interval=year" : "/dashboard/billing";
   const [response, gatewayResponse] = await Promise.all([
-    authenticatedServerFetch("/account/billing-overview?limit=1"),
-    authenticatedServerFetch("/payment-gateways"),
+    authenticatedServerFetch("/account/billing-overview?limit=1").catch(() => null),
+    authenticatedServerFetch("/payment-gateways").catch(() => null),
   ]);
+  if (!response) {
+    return (
+      <DashboardUnavailablePanel
+        title="Billing is temporarily unavailable"
+        description="The workspace service did not respond in time. Your workspace and other account pages are still available."
+        retryHref={billingDestination}
+      />
+    );
+  }
+  const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    if (response.status === 409 && error?.error?.code === "workspace_required") {
+    const errorCode = typeof body?.error?.code === "string" ? body.error.code : null;
+    if (response.status === 409 && errorCode === "workspace_required") {
       redirect(`/dashboard/onboarding?callbackUrl=${encodeURIComponent(billingDestination)}`);
     }
-    throw new Error("Could not load billing data from the API");
+    redirectForApiErrorCode(errorCode);
+    if (isTransientApiStatus(response.status)) {
+      return (
+        <DashboardUnavailablePanel
+          title="Billing is temporarily unavailable"
+          description="The workspace service did not respond in time. Your workspace and other account pages are still available."
+          retryHref={billingDestination}
+        />
+      );
+    }
+    throw new Error(`Could not load billing data from the API (${response.status})`);
   }
-  const body = await response.json();
-  const user = body.data as {
-    workspace: { id: string; name: string };
-    plan: "FREE" | "PRO";
-    subscriptions: Array<{
-      id: string;
-      status: string;
-      currentPeriodEnd: string | null;
-      cancelAtPeriodEnd: boolean;
-      provider: string;
-      billingMode?: string | null;
-      providerSubscriptionId: string | null;
-      providerProductId: string | null;
-      providerCheckoutId?: string | null;
-      checkoutOperationId?: string | null;
-      razorpaySubscriptionId: string | null;
-    }>;
-    billingAddresses: {
-      company?: string | null;
-      gstin?: string | null;
-      address?: string | null;
-      city?: string | null;
-      state?: string | null;
-      zip?: string | null;
-      country?: string | null;
-    } | null;
-  };
-  const gatewayBody = gatewayResponse.ok ? await gatewayResponse.json() : { data: [] };
-  const gateways = (gatewayBody.data ?? []) as Array<{
+  const user = body?.data as
+    | {
+        workspace: { id: string; name: string };
+        plan: "FREE" | "PRO";
+        subscriptions: Array<{
+          id: string;
+          status: string;
+          currentPeriodEnd: string | null;
+          cancelAtPeriodEnd: boolean;
+          provider: string;
+          billingMode?: string | null;
+          providerSubscriptionId: string | null;
+          providerProductId: string | null;
+          providerCheckoutId?: string | null;
+          checkoutOperationId?: string | null;
+          razorpaySubscriptionId: string | null;
+        }>;
+        billingAddresses: {
+          company?: string | null;
+          gstin?: string | null;
+          address?: string | null;
+          city?: string | null;
+          state?: string | null;
+          zip?: string | null;
+          country?: string | null;
+        } | null;
+      }
+    | undefined;
+  if (!user?.workspace || !Array.isArray(user.subscriptions)) {
+    return (
+      <DashboardUnavailablePanel
+        title="Billing is temporarily unavailable"
+        description="The workspace service returned an unexpected response. Try loading billing again."
+        retryHref={billingDestination}
+      />
+    );
+  }
+  const gatewayBody = gatewayResponse?.ok
+    ? await gatewayResponse.json().catch(() => null)
+    : null;
+  const gateways = (Array.isArray(gatewayBody?.data) ? gatewayBody.data : []) as Array<{
     key: PaymentGatewayKey;
     name: string;
     billingOptions: ProBillingOption[];

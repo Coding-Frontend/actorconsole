@@ -237,6 +237,27 @@ describe("notifications", () => {
       });
     });
 
+    it("does not request the Console feed for API-only connections", async () => {
+      mockDb.notification.findMany.mockResolvedValue([]);
+      mockDb.notification.count.mockResolvedValue(0);
+      getUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => true,
+        hasConsoleAuth: () => false,
+        listConsoleNotifications,
+      });
+
+      const res = await buildApp().request("/");
+      const body = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(body.data.sources.apify).toEqual({
+        configured: false,
+        available: false,
+        total: 0,
+      });
+      expect(listConsoleNotifications).not.toHaveBeenCalled();
+    });
+
     it("keeps local notifications available when the Apify feed fails", async () => {
       mockDb.notification.findMany
         .mockResolvedValueOnce([])
@@ -267,6 +288,23 @@ describe("notifications", () => {
         },
         data: { readAt: expect.any(Date) },
       });
+    });
+
+    it("rejects Console notification mutations for API-only connections", async () => {
+      getUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => true,
+        hasConsoleAuth: () => false,
+        markConsoleNotificationRead,
+      });
+
+      const res = await buildApp().request("/apify%3Anotification_1/read", { method: "POST" });
+
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        error: { code: "apify_console_required", details: { link: "/dashboard/apify" } },
+      });
+      expect(markConsoleNotificationRead).not.toHaveBeenCalled();
+      expect(mockDb.notification.updateMany).not.toHaveBeenCalled();
     });
 
     it("marks an Apify Console notification as read without touching the local table", async () => {

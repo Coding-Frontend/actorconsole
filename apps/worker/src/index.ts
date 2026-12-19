@@ -371,7 +371,9 @@ async function runBulkActorStatusOperation(job: Job, payload: BulkActorStatusPay
     await publishProgress();
 
     const apify = await getUserApifyClient(payload.userId, payload.businessProfileId);
-    if (!apify) throw new Error("Bulk status updates require connected Apify credentials");
+    if (!apify || !hasApiCapability(apify)) {
+      throw new Error("Bulk status updates require a connected Apify API key");
+    }
 
     for (let index = 0; index < items.length; index += 1) {
       const item = items[index]!;
@@ -557,7 +559,7 @@ async function runBulkPublishScheduleUnlocked(
   };
   const apify = await getUserApifyClient(schedule.userId, schedule.businessProfileId);
   await assertLease();
-  if (!apify) {
+  if (!apify || !hasApiCapability(apify)) {
     const message = "Connect a valid Apify API key before running this publishing schedule.";
     await db.bulkPublishScheduleRun.update({
       where: { id: run.id },
@@ -868,7 +870,14 @@ async function runSnapshot(actorId?: string, bootstrapInsights = false) {
     if (actors.length === 0) break;
 
     for (const a of actors) {
-      const workspaceApify = await getUserApifyClient(a.userId, a.businessProfileId);
+      const workspaceApifyCandidate = await getUserApifyClient(
+        a.userId,
+        a.businessProfileId,
+      );
+      const workspaceApify =
+        workspaceApifyCandidate && hasApiCapability(workspaceApifyCandidate)
+          ? workspaceApifyCandidate
+          : null;
       let apify = workspaceApify ?? adminApify;
       if (!apify) continue;
       try {
@@ -963,7 +972,9 @@ async function refreshWorkspacePublishingInventory(
   });
   if (!profile) throw new Error("Workspace is unavailable for publishing inventory refresh");
   const apify = await getUserApifyClient(input.userId, input.businessProfileId);
-  if (!apify) throw new Error("Workspace Apify credentials are unavailable");
+  if (!apify || !hasApiCapability(apify)) {
+    throw new Error("Workspace Apify API key is unavailable");
+  }
 
   const inventory = await listWorkspaceActors(apify);
   const admission = await admitWorkspaceActors(input.userId, input.businessProfileId, inventory, {
@@ -1146,7 +1157,9 @@ async function bootstrapWorkspaceInsights(
   });
   if (!profile) throw new Error("Workspace is unavailable for Apify insight bootstrap");
   const apify = await getUserApifyClient(input.userId, input.businessProfileId);
-  if (!apify) throw new Error("Workspace Apify credentials are unavailable");
+  if (!apify || !hasApiCapability(apify)) {
+    throw new Error("Workspace Apify API key is unavailable");
+  }
   const inventory = await listWorkspaceActors(apify);
   const admission = await admitWorkspaceActors(input.userId, input.businessProfileId, inventory, {
     reconcile: true,
@@ -1379,6 +1392,7 @@ async function runNewsletterCampaign(campaignId: string) {
 // unit-tested in isolation. The worker just calls it on a daily tick.
 
 import { pruneOldSnapshots } from "./lib/retention.js";
+import { hasApiCapability } from "./lib/apify-capabilities.js";
 
 // ----- daily revenue sync (Phase 4) -----------------------------------------
 
@@ -1394,7 +1408,7 @@ async function syncUsageCosts() {
   });
   for (const { userId, businessProfileId } of connectedUsers) {
     const apify = await getUserApifyClient(userId, businessProfileId);
-    if (!apify) continue;
+    if (!apify || !hasApiCapability(apify)) continue;
     try {
       const actors = await db.actor.findMany({
         where: { userId, businessProfileId },
@@ -1643,7 +1657,10 @@ async function start() {
       if ("logoApplyBatch" in payload) {
         const batch = payload.logoApplyBatch;
         return runLogoApplyBatch(String(job.id), batch, {
-          getApify: () => getUserApifyClient(batch.userId, batch.businessProfileId),
+          getApify: async () => {
+            const client = await getUserApifyClient(batch.userId, batch.businessProfileId);
+            return client && hasApiCapability(client) ? client : null;
+          },
           readLogo: readWebsiteLogo,
           delay: delayApifyBulkOperation,
         });

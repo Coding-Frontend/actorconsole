@@ -326,6 +326,27 @@ describe("Actor routes", () => {
   });
 
   describe("POST /actors/:apifyActorId/categories/feedback", () => {
+    it("rejects API-only connections with console guidance", async () => {
+      const submitActorCategoriesFeedback = vi.fn();
+      mockGetUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => true,
+        hasConsoleAuth: () => false,
+        submitActorCategoriesFeedback,
+      });
+
+      const res = await buildApp().request("/actors/ap1/categories/feedback", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ details: "This Actor belongs in AI tools." }),
+      });
+
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        error: { code: "apify_console_required", details: { link: "/dashboard/apify" } },
+      });
+      expect(submitActorCategoriesFeedback).not.toHaveBeenCalled();
+    });
+
     it("forwards category feedback without updating Actor metadata", async () => {
       const submitActorCategoriesFeedback = vi.fn().mockResolvedValueOnce({ submitted: true });
       mockGetUserApifyClient.mockResolvedValueOnce({ submitActorCategoriesFeedback });
@@ -1398,6 +1419,46 @@ describe("Actor routes", () => {
       );
     });
 
+    it("reports console-required guidance for API-only account analytics refresh", async () => {
+      const getAccountMonthlyUsage = vi.fn().mockResolvedValue({
+        monthlyServiceUsage: {},
+        dailyServiceUsages: [],
+        totalUsageCreditsUsdAfterVolumeDiscount: 2,
+      });
+      const getAccountLimits = vi.fn().mockResolvedValue({
+        limits: { maxMonthlyUsageUsd: 100 },
+        current: { monthlyUsageUsd: 2 },
+      });
+      const getMonthlyUsages = vi.fn();
+      mockGetUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => true,
+        hasConsoleAuth: () => false,
+        getAccountMonthlyUsage,
+        getAccountLimits,
+        getMonthlyUsages,
+      });
+
+      const res = await buildApp().request("/actors/usage-costs/account-refresh", {
+        method: "POST",
+      });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({
+        data: {
+          currentPeriod: {
+            usage: { totalUsageCreditsUsdAfterVolumeDiscount: 2 },
+            limits: { limits: { maxMonthlyUsageUsd: 100 } },
+          },
+          credentialIssue: {
+            code: "apify_console_required",
+            message: expect.stringContaining("Connect Apify Console"),
+          },
+        },
+      });
+      expect(getMonthlyUsages).not.toHaveBeenCalled();
+      expect(getAccountMonthlyUsage).toHaveBeenCalledOnce();
+    });
+
     it("keeps API usage but blocks Console analytics when credentials identify different accounts", async () => {
       const getAccountMonthlyUsage = vi.fn().mockResolvedValue({
         monthlyServiceUsage: {},
@@ -1794,6 +1855,33 @@ describe("Actor routes", () => {
   });
 
   describe("POST /actors/:apifyActorId/rewrite-copy", () => {
+    it("rejects console-only connections before calling Apify API methods", async () => {
+      const getActor = vi.fn();
+      mockGetUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => false,
+        hasConsoleAuth: () => true,
+        getActor,
+      });
+      mockFindFirstActor.mockResolvedValueOnce({
+        id: "a1",
+        userId: "u1",
+        businessProfileId: "bp1",
+      });
+
+      const res = await buildApp().request("/actors/ap1/rewrite-copy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apifyActorId: "ap1" }),
+      });
+
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        error: { code: "apify_api_key_required", details: { link: "/dashboard/apify" } },
+      });
+      expect(getActor).not.toHaveBeenCalled();
+      expect(mockRewriteActorCopy).not.toHaveBeenCalled();
+    });
+
     it("returns AI-generated copy variants", async () => {
       mockGetUserApifyClient.mockResolvedValueOnce({
         getActorBasicInfo: vi
@@ -1943,6 +2031,28 @@ describe("Actor routes", () => {
   });
 
   describe("GET /actors/:apifyActorId/pricing", () => {
+    it("skips live enrichment for console-only connections", async () => {
+      const getActor = vi.fn();
+      mockFindFirstActor.mockResolvedValueOnce({
+        apifyActorId: "ap1",
+        currentPricing: { model: "PAY_PER_EVENT", amount: 0.2 },
+        updatedAt: new Date("2026-09-02T00:00:00.000Z"),
+      });
+      mockGetUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => false,
+        hasConsoleAuth: () => true,
+        getActor,
+      });
+
+      const response = await buildApp().request("/actors/ap1/pricing");
+
+      expect(response.status).toBe(200);
+      expect(getActor).not.toHaveBeenCalled();
+      expect(await response.json()).toMatchObject({
+        data: { apifyActorId: "ap1", pricing: { model: "PAY_PER_EVENT", amount: 0.2 } },
+      });
+    });
+
     it("returns synchronized current pricing without the Actor detail capability", async () => {
       mockFindFirstActor.mockResolvedValueOnce({
         apifyActorId: "ap1",
@@ -1981,6 +2091,45 @@ describe("Actor routes", () => {
   });
 
   describe("PUT /actors/:apifyActorId/pricing", () => {
+    it("rejects console-only connections before changing pricing", async () => {
+      const appendActorPricing = vi.fn();
+      mockFindFirstActor.mockResolvedValueOnce({
+        id: "a1",
+        userId: "u1",
+        businessProfileId: "bp1",
+        apifyActorId: "ap1",
+      });
+      mockGetUserApifyClient.mockResolvedValueOnce({
+        hasApiToken: () => false,
+        hasConsoleAuth: () => true,
+        appendActorPricing,
+      });
+
+      const response = await buildApp().request("/actors/ap1/pricing", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          pricing: {
+            model: "PAY_PER_EVENT",
+            amount: null,
+            events: {
+              "apify-actor-start": {
+                eventPriceUsd: 0.001,
+                eventTitle: "Actor start",
+                isOneTimeEvent: true,
+              },
+            },
+          },
+        }),
+      });
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: { code: "apify_api_key_required", details: { link: "/dashboard/apify" } },
+      });
+      expect(appendActorPricing).not.toHaveBeenCalled();
+    });
+
     it("schedules one Apify period with every pay-per-event charge", async () => {
       mockFindFirstActor.mockResolvedValueOnce({
         id: "a1",

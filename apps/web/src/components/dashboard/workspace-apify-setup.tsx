@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PlugZap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApifyConnectionGuide } from "@/components/dashboard/apify-connection-guide";
+import { ReloadPageButton } from "@/components/dashboard/reload-page-button";
 import type { WorkspaceApifySetupReason } from "@/lib/workspace-apify-connection";
 
 const messages: Record<
@@ -80,10 +81,14 @@ export function WorkspaceApifySetup({
             <Link href="/dashboard/apify">{message.action}</Link>
           </Button>
           <ApifyConnectionGuide />
-          {reason === "unavailable" && onRetry ? (
-            <Button variant="outline" size="sm" onClick={onRetry}>
-              Retry connection check
-            </Button>
+          {reason === "unavailable" ? (
+            onRetry ? (
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                Retry connection check
+              </Button>
+            ) : (
+              <ReloadPageButton label="Retry connection check" />
+            )
           ) : null}
         </div>
       </div>

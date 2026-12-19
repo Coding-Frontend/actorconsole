@@ -18,8 +18,9 @@ const log = getLogger("api:workspace-audience");
 export async function getWorkspacePlanUsage(session: UserSession, refresh = false) {
   if (!session.businessProfileId)
     throw new AppError("workspace_required", "Select a workspace first", 409);
+  const businessProfileId = session.businessProfileId;
   const profile = await db.businessProfile.findFirst({
-    where: { id: session.businessProfileId, userId: session.userId },
+    where: { id: businessProfileId, userId: session.userId },
     select: {
       plan: true,
       apifyActorCount: true,
@@ -30,6 +31,25 @@ export async function getWorkspacePlanUsage(session: UserSession, refresh = fals
   });
   if (!profile) throw new AppError("workspace_required", "Select a workspace first", 409);
   let verificationRequired = false;
+  const applyTrackedUsageFallback = async () => {
+    const trackedCount = await db.actor
+      .count({
+        where: {
+          businessProfileId,
+          userId: session.userId,
+          apifyRemovedAt: null,
+        },
+      })
+      .catch(() => profile.apifyActorCount ?? 0);
+    verificationRequired =
+      profile.plan !== "PRO" &&
+      (trackedCount > 0 ||
+        (profile.apifyActorCount ?? 0) > 0 ||
+        profile.apifyMonthlyUsers != null);
+    // Retain known usage after disconnecting, so disconnect is not an upgrade bypass.
+    profile.apifyActorCount = Math.max(profile.apifyActorCount ?? 0, trackedCount);
+  };
+
   if (
     refresh &&
     (!profile.planUsageCheckedAt ||
@@ -37,8 +57,16 @@ export async function getWorkspacePlanUsage(session: UserSession, refresh = fals
       (profile.apifyMonthlyUsers === null && (profile.apifyActorCount ?? 0) > 0))
   ) {
     try {
-      const apify = await getUserApifyClient(session.userId, session.businessProfileId);
-      if (apify) {
+      const apify = await getUserApifyClient(session.userId, businessProfileId);
+      // Console-only connections (UI token/cookies without an API key) cannot
+      // list Actors through the Apify API. Fall back to tracked usage instead
+      // of calling an API-only method with no token.
+      const canListApi = apify
+        ? typeof apify.hasApiToken === "function"
+          ? apify.hasApiToken()
+          : true
+        : false;
+      if (apify && canListApi) {
         const inventory: ApifyActorSummary[] = [];
         for (let offset = 0; offset < 10_000; offset += 100) {
           const page = await apify.listMyActors({ limit: 100, offset });
@@ -56,7 +84,7 @@ export async function getWorkspacePlanUsage(session: UserSession, refresh = fals
         }
         if (updateAudience) profile.planUsageCheckedAt = new Date();
         await db.businessProfile.update({
-          where: { id: session.businessProfileId },
+          where: { id: businessProfileId },
           data: {
             apifyActorCount: inventory.length,
             ...(updateAudience
@@ -74,10 +102,10 @@ export async function getWorkspacePlanUsage(session: UserSession, refresh = fals
               "audience",
               {
                 userId: session.userId,
-                businessProfileId: session.businessProfileId,
+                businessProfileId,
               },
               {
-                jobId: `workspace-audience-${session.businessProfileId}-${Math.floor(Date.now() / (5 * 60_000))}`,
+                jobId: `workspace-audience-${businessProfileId}-${Math.floor(Date.now() / (5 * 60_000))}`,
                 attempts: 3,
                 backoff: { type: "exponential", delay: 5_000 },
                 removeOnComplete: { age: 3_600 },
@@ -86,40 +114,37 @@ export async function getWorkspacePlanUsage(session: UserSession, refresh = fals
             );
           } catch {
             log.warn(
-              { businessProfileId: session.businessProfileId },
+              { businessProfileId },
               "Could not queue workspace audience synchronization",
             );
           }
         }
       } else {
-        const trackedCount = await db.actor.count({
-          where: {
-            businessProfileId: session.businessProfileId,
-            userId: session.userId,
-            apifyRemovedAt: null,
-          },
-        });
-        verificationRequired =
-          trackedCount > 0 ||
-          (profile.apifyActorCount ?? 0) > 0 ||
-          profile.apifyMonthlyUsers != null;
-        // Retain known usage after disconnecting, so disconnect is not an upgrade bypass.
-        profile.apifyActorCount = Math.max(profile.apifyActorCount ?? 0, trackedCount);
+        await applyTrackedUsageFallback();
       }
     } catch (error) {
-      // Reporting outages must not turn a paid workspace into a locked workspace.
-      if (profile.plan !== "PRO") throw error;
-      log.warn(
-        { businessProfileId: session.businessProfileId },
-        "Could not refresh Pro workspace audience; retaining cached usage",
-      );
+      // Reporting outages must not crash dashboards or lock a workspace out of
+      // basic pages. Pro keeps its cached totals; Free falls back to stored
+      // tracked usage and asks for an API key only when verification matters.
+      if (profile.plan === "PRO") {
+        log.warn(
+          { businessProfileId },
+          "Could not refresh Pro workspace audience; retaining cached usage",
+        );
+      } else {
+        log.warn(
+          { error, businessProfileId },
+          "Could not refresh workspace audience; using stored usage",
+        );
+        await applyTrackedUsageFallback();
+      }
     }
   }
   const actorCount =
     profile.apifyActorCount ??
     (await db.actor.count({
       where: {
-        businessProfileId: session.businessProfileId,
+        businessProfileId,
         userId: session.userId,
         apifyRemovedAt: null,
       },

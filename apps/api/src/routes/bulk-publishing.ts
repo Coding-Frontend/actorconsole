@@ -6,6 +6,7 @@ import { CronExpressionParser } from "cron-parser";
 import { z } from "zod";
 import { db } from "@actorconsole/db";
 import { getUserApifyClient } from "@actorconsole/apify";
+import { requireApiCapability } from "../lib/apify-capabilities.js";
 import { AppError } from "../middleware/error.js";
 import { businessProfileScope } from "../lib/business-profile.js";
 import { assertPlanFeature } from "../lib/plan-access.js";
@@ -320,6 +321,7 @@ export const bulkPublishingRoutes = new Hono<AppEnv>()
     const businessProfileId = session.businessProfileId!;
     const apify = await getUserApifyClient(session.userId, businessProfileId);
     if (!apify) throw new AppError("apify_not_connected", "Connect Apify first", 400);
+    requireApiCapability(apify, "Add an Apify API key to refresh your publishing inventory.");
     const fiveMinuteBucket = Math.floor(Date.now() / (5 * 60_000));
     const jobId = await enqueue(
       "snapshots",

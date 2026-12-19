@@ -1,6 +1,13 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getLogger } from "@actorconsole/shared";
 import { authenticatedServerFetch } from "@/lib/server-api";
+import { DashboardUnavailablePanel } from "@/components/dashboard/dashboard-unavailable-panel";
+import {
+  apiErrorCode,
+  isTransientApiStatus,
+  redirectForApiErrorCode,
+} from "@/lib/server-page-response";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +53,8 @@ interface ActorUsageMetricDay {
   resultCount: number;
   usageCostUsd: string | number;
 }
+
+const log = getLogger("web:actor-detail");
 
 interface ActorPricingEvent {
   eventTitle?: string;
@@ -116,12 +125,51 @@ export default async function ActorDetailPage({
         : requestedTab === "manage" || requestedTab === "actions"
           ? "manage"
           : "overview";
-  const response = await authenticatedServerFetch(
-    `/actors/by-id/${encodeURIComponent(id)}?tab=${encodeURIComponent(activeTab)}`,
-  );
+  const retryHref = `/dashboard/actors/${encodeURIComponent(id)}${
+    activeTab !== "overview" ? `?tab=${encodeURIComponent(activeTab)}` : ""
+  }`;
+  let response: Response;
+  try {
+    response = await authenticatedServerFetch(
+      `/actors/by-id/${encodeURIComponent(id)}?tab=${encodeURIComponent(activeTab)}`,
+    );
+  } catch (error) {
+    log.warn({ error, actorId: id }, "Could not load actor from the API");
+    return (
+      <DashboardUnavailablePanel
+        title="Actor details are temporarily unavailable"
+        description="The workspace service did not respond in time. Your Actor list and settings are still available."
+        retryHref={retryHref}
+      />
+    );
+  }
   if (response.status === 404) notFound();
-  if (!response.ok) throw new Error("Could not load actor from the API");
-  const responseBody = await response.json();
+  if (response.status === 401) {
+    redirect(`/login?callbackUrl=${encodeURIComponent(retryHref)}`);
+  }
+  if (!response.ok) {
+    redirectForApiErrorCode(await apiErrorCode(response));
+    if (isTransientApiStatus(response.status)) {
+      return (
+        <DashboardUnavailablePanel
+          title="Actor details are temporarily unavailable"
+          description="The workspace service did not respond in time. Your Actor list and settings are still available."
+          retryHref={retryHref}
+        />
+      );
+    }
+    throw new Error(`Could not load actor from the API (${response.status})`);
+  }
+  const responseBody = await response.json().catch(() => null);
+  if (!responseBody?.ok || !responseBody.data || !Array.isArray(responseBody.data.snapshots)) {
+    return (
+      <DashboardUnavailablePanel
+        title="Actor details are temporarily unavailable"
+        description="The workspace service returned an unexpected response. Try loading this Actor again."
+        retryHref={retryHref}
+      />
+    );
+  }
   const actor = responseBody.data;
   const apifyActor = actor.apify?.actor ?? null;
   const basicInfo = actor.apify?.basicInfo ?? null;

@@ -123,7 +123,7 @@ describe("workspace feature access", () => {
       apifyMonthlyUsersComplete: true,
       planUsageCheckedAt: new Date(),
     });
-    getClient.mockResolvedValue({ listMyActors });
+    getClient.mockResolvedValue({ hasApiToken: () => true, listMyActors });
     count.mockResolvedValue(50);
     enqueue.mockResolvedValue("audience-job");
   });
@@ -260,6 +260,45 @@ describe("workspace feature access", () => {
     getClient.mockResolvedValue(null);
     count.mockResolvedValue(0);
     await expect(assertPlanFeature(session, "mcp_access")).resolves.toBeUndefined();
+  });
+  it("uses tracked usage without calling the API for a console-only connection", async () => {
+    profile.mockResolvedValue({
+      plan: "FREE",
+      apifyActorCount: null,
+      apifyMonthlyUsers: null,
+      planUsageCheckedAt: null,
+    });
+    getClient.mockResolvedValue({ hasApiToken: () => false, listMyActors });
+    count.mockResolvedValue(0);
+    await expect(assertPlanFeature(session, "workspace_operations")).resolves.toBeUndefined();
+    expect(listMyActors).not.toHaveBeenCalled();
+    expect(count).toHaveBeenCalled();
+  });
+  it("keeps the overview available when audience refresh fails without tracked usage", async () => {
+    profile.mockResolvedValue({
+      plan: "FREE",
+      apifyActorCount: null,
+      apifyMonthlyUsers: null,
+      planUsageCheckedAt: new Date(0),
+    });
+    getClient.mockResolvedValue({ hasApiToken: () => true, listMyActors });
+    listMyActors.mockRejectedValue(new Error("Authentication token was not provided"));
+    count.mockResolvedValue(0);
+    await expect(assertPlanFeature(session, "workspace_operations")).resolves.toBeUndefined();
+  });
+  it("requires an API key when tracked usage cannot be verified", async () => {
+    profile.mockResolvedValue({
+      plan: "FREE",
+      apifyActorCount: null,
+      apifyMonthlyUsers: null,
+      planUsageCheckedAt: null,
+    });
+    getClient.mockResolvedValue({ hasApiToken: () => false, listMyActors });
+    count.mockResolvedValue(3);
+    await expect(assertPlanFeature(session, "workspace_operations")).rejects.toMatchObject({
+      code: "apify_api_key_required",
+      status: 409,
+    });
   });
   it("requires an owned workspace", async () => {
     profile.mockResolvedValue(null);

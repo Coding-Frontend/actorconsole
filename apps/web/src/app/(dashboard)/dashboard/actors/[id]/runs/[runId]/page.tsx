@@ -1,14 +1,23 @@
 import { workspaceApifyRequiredPage } from "@/components/dashboard/workspace-apify-required-page";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getLogger } from "@actorconsole/shared";
 import { authenticatedServerFetch } from "@/lib/server-api";
+import {
+  apiErrorCode,
+  isTransientApiStatus,
+  redirectForApiErrorCode,
+} from "@/lib/server-page-response";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-workbench";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardUnavailablePanel } from "@/components/dashboard/dashboard-unavailable-panel";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 type Section = "overview" | "logs" | "dataset" | "key-value-store";
+
+const log = getLogger("web:actor-run-detail");
 
 interface RunData {
   storageUnavailable?: boolean;
@@ -74,12 +83,49 @@ export default async function ActorRunPage({
   if (section === "dataset" && query.offset) apiQuery.set("offset", query.offset);
   if (section === "key-value-store" && query.cursor) apiQuery.set("cursor", query.cursor);
   if (section === "key-value-store" && query.key) apiQuery.set("key", query.key);
-  const response = await authenticatedServerFetch(
-    `/actors/by-id/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}?${apiQuery}`,
-  );
+  let response: Response;
+  try {
+    response = await authenticatedServerFetch(
+      `/actors/by-id/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}?${apiQuery}`,
+    );
+  } catch (error) {
+    log.warn({ error, actorId: id, runId }, "Could not load Actor run from the API");
+    return (
+      <DashboardUnavailablePanel
+        title="Run details are temporarily unavailable"
+        description="The workspace service did not respond in time. Your Actor and run history are still available."
+        retryHref={`${base}?${apiQuery.toString()}`}
+      />
+    );
+  }
   if (response.status === 404) notFound();
-  if (!response.ok) throw new Error("Could not load this Actor run");
-  const { data } = (await response.json()) as { data: RunData };
+  if (response.status === 401) {
+    redirect(`/login?callbackUrl=${encodeURIComponent(`${base}?${apiQuery.toString()}`)}`);
+  }
+  if (!response.ok) {
+    redirectForApiErrorCode(await apiErrorCode(response));
+    if (isTransientApiStatus(response.status)) {
+      return (
+        <DashboardUnavailablePanel
+          title="Run details are temporarily unavailable"
+          description="The workspace service did not respond in time. Your Actor and run history are still available."
+          retryHref={`${base}?${apiQuery.toString()}`}
+        />
+      );
+    }
+    throw new Error(`Could not load this Actor run (${response.status})`);
+  }
+  const body = await response.json().catch(() => null);
+  const data = body?.data as RunData | undefined;
+  if (!data?.actor || !data.run) {
+    return (
+      <DashboardUnavailablePanel
+        title="Run details are temporarily unavailable"
+        description="The workspace service returned an unexpected response. Try loading this run again."
+        retryHref={`${base}?${apiQuery.toString()}`}
+      />
+    );
+  }
   if (data.storageUnavailable) section = "overview";
   const { actor, run } = data;
   const actorName = actor.title || `${actor.username}/${actor.actorName}`;

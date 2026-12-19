@@ -269,6 +269,24 @@ describe("Actor logo recommendation routes", () => {
     expect(updateActorMetadata).not.toHaveBeenCalled();
   });
 
+  it("rejects console-only credentials before claiming a recommendation", async () => {
+    getUserApifyClient.mockResolvedValueOnce({
+      hasApiToken: () => false,
+      hasConsoleAuth: () => true,
+      updateActorMetadata,
+    });
+    const response = await apply();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "apify_api_key_required", details: { link: "/dashboard/apify" } },
+    });
+    expect(updateActorMetadata).not.toHaveBeenCalled();
+    expect(releaseCall()).toEqual({
+      where: { id: "recommendation_1", status: "APPLYING" },
+      data: { status: "PENDING", error: expect.stringContaining("Add an Apify API key") },
+    });
+  });
+
   it("keeps a recommendation pending when publishing credentials are unavailable", async () => {
     getUserApifyClient.mockResolvedValue(null);
     const response = await apply();
@@ -542,6 +560,18 @@ describe("Actor logo recommendation routes", () => {
       enqueue.mockRejectedValue(new Error("Queue command timed out"));
       const response = await start();
       expect(response.status).toBe(202);
+    });
+
+    it("refuses to start a batch with console-only credentials", async () => {
+      getUserApifyClient.mockResolvedValue({
+        hasApiToken: () => false,
+        hasConsoleAuth: () => true,
+        updateActorMetadata,
+      });
+      const response = await start();
+      expect(response.status).toBe(409);
+      expect((await response.json()).error.code).toBe("apify_api_key_required");
+      expect(db.actorLogoApplyBatch.create).not.toHaveBeenCalled();
     });
 
     it("refuses to start without publishing credentials", async () => {

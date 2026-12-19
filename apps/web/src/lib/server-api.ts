@@ -16,8 +16,8 @@ const SERVER_FETCH_TIMEOUT_MS = 12_000;
 // so valid VPS responses are not aborted halfway through a large report.
 const FINANCIAL_FETCH_TIMEOUT_MS = 30_000;
 
-function retryDelayMs(attempt: number, response: Response) {
-  const retryAfter = response.headers.get("retry-after")?.trim();
+function retryDelayMs(attempt: number, response?: Response) {
+  const retryAfter = response?.headers.get("retry-after")?.trim();
   if (retryAfter) {
     const seconds = Number(retryAfter);
     if (Number.isFinite(seconds)) return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, seconds * 1_000));
@@ -71,7 +71,24 @@ export async function authenticatedServerFetch(
 
   let lastResponse: Response | undefined;
   for (let attempt = 0; attempt < (retryableRead ? MAX_READ_ATTEMPTS : 1); attempt += 1) {
-    const response = await fetch(`${SERVER_API_BASE_URL}${path}`, requestInit);
+    let response: Response;
+    try {
+      response = await fetch(`${SERVER_API_BASE_URL}${path}`, requestInit);
+    } catch (error) {
+      // Connection resets/refused sockets during a backend restart are
+      // transient for idempotent reads. Retry them while the overall timeout
+      // and caller signal still allow another attempt.
+      if (
+        !retryableRead ||
+        attempt === MAX_READ_ATTEMPTS - 1 ||
+        init.signal?.aborted ||
+        timeoutSignal.aborted
+      ) {
+        throw error;
+      }
+      await sleep(retryDelayMs(attempt));
+      continue;
+    }
     lastResponse = response;
     if (
       !retryableRead ||

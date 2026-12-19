@@ -19,6 +19,7 @@ import {
   normalizeConsoleCookies,
   normalizeConsoleUiToken,
 } from "@actorconsole/apify";
+import { hasApiCapability } from "../lib/apify-capabilities.js";
 import {
   getLogger,
   INTEGRATION_CATALOG,
@@ -2539,7 +2540,7 @@ async function syncUsageCostsForConnectedUsers() {
   });
   for (const { userId, businessProfileId } of connectedUsers) {
     const apify = await getUserApifyClient(userId, businessProfileId);
-    if (!apify) continue;
+    if (!apify || !hasApiCapability(apify)) continue;
     const [items, actors] = await Promise.all([
       apify.getBillingDailyUsage(from, to),
       db.actor.findMany({

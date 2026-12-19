@@ -2,6 +2,7 @@ import { UnrecoverableError } from "bullmq";
 import type { QueueJob as Job } from "@actorconsole/shared";
 import { db, Prisma } from "@actorconsole/db";
 import { getUserApifyClient } from "@actorconsole/apify";
+import { hasApiCapability } from "./apify-capabilities.js";
 import { auditActorListing, AiProviderUnavailableError } from "@actorconsole/ai";
 import {
   actorListingStateSchema,
@@ -75,7 +76,9 @@ export async function runOptimizationAudit(resultId: string, retryContext?: Retr
   try {
     await assertWorkspacePlanAccess(result.run.userId, result.run.businessProfileId);
     const apify = await getUserApifyClient(result.run.userId, result.run.businessProfileId);
-    if (!apify) throw new Error("No Apify token is available for this workspace");
+    if (!apify || !hasApiCapability(apify)) {
+      throw new Error("Connect an Apify API key to use this workspace's Actors");
+    }
     const [liveActor, basicInfo] = await Promise.all([
       apify.getActor(result.actor.apifyActorId),
       apify.getActorBasicInfo(result.actor.apifyActorId),
@@ -230,7 +233,9 @@ export async function runOptimizationApply(resultId: string, retryContext?: Retr
     if (approvedFields.size === 0) throw new Error("No Actor fields were approved");
     await assertWorkspacePlanAccess(result.run.userId, result.run.businessProfileId);
     const apify = await getUserApifyClient(result.run.userId, result.run.businessProfileId);
-    if (!apify) throw new Error("No Apify token is available for this workspace");
+    if (!apify || !hasApiCapability(apify)) {
+      throw new Error("Connect an Apify API key to use this workspace's Actors");
+    }
     const [liveActor, basicInfo] = await Promise.all([
       apify.getActor(result.actor.apifyActorId),
       apify.getActorBasicInfo(result.actor.apifyActorId),

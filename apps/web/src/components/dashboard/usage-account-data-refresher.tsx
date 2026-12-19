@@ -25,8 +25,15 @@ export function UsageAccountDataRefresher({
       credentials: "include",
       signal: controller.signal,
     })
-      .then((response) => {
-        if (response.ok && !controller.signal.aborted) router.refresh();
+      .then(async (response) => {
+        const body = await response.json().catch(() => null);
+        if (
+          response.ok &&
+          !body?.data?.credentialIssue &&
+          !controller.signal.aborted
+        ) {
+          router.refresh();
+        }
       })
       .catch(() => {
         // Stored actor usage remains usable when Apify is temporarily unavailable.

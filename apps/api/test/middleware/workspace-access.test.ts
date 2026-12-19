@@ -56,6 +56,7 @@ describe("workspace operational API access", () => {
   it.each([
     "/actors/plan-usage",
     "/account/workspace-access",
+    "/account/actor-options",
     "/account/api-key-actors",
     "/account/api-keys",
     "/apify/connect",

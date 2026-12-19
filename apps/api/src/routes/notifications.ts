@@ -6,6 +6,7 @@ import { getUserApifyClient, type ApifyConsoleNotification } from "@actorconsole
 import type { AppEnv } from "../app.js";
 import { booleanQuery, integerQuery, limitQuery } from "../lib/query.js";
 import { assertApiKeyCapability, requireApiKeyMethodScope } from "../middleware/api-key-scope.js";
+import { hasConsoleCapability, requireConsoleCapability } from "../lib/apify-capabilities.js";
 
 const APIFY_NOTIFICATION_PREFIX = "apify:";
 const APIFY_FEED_BUDGET_MS = 400;
@@ -311,6 +312,7 @@ export const notificationRoutes = new Hono<AppEnv>()
         : (async () => {
             const apify = await getUserApifyClient(session.userId, session.businessProfileId);
             if (!apify) return { items: [], configured: false, available: false };
+            if (!hasConsoleCapability(apify)) return { items: [], configured: false, available: false };
             try {
               return {
                 items: (await apify.listConsoleNotifications()).map(toNotificationItem),
@@ -385,6 +387,7 @@ export const notificationRoutes = new Hono<AppEnv>()
       if (!notificationId) throw new AppError("invalid_notification", "Invalid notification", 400);
       const apify = await getUserApifyClient(session.userId, session.businessProfileId);
       if (!apify) throw new AppError("apify_not_connected", "Apify is not connected", 409);
+      requireConsoleCapability(apify, "Connect Apify Console to update Console notifications.");
       await apify.markConsoleNotificationRead(notificationId);
       return c.json({ ok: true, data: { source: "apify" } });
     }
@@ -445,6 +448,7 @@ export const notificationRoutes = new Hono<AppEnv>()
       const notificationId = id.slice(APIFY_NOTIFICATION_PREFIX.length);
       const apify = await getUserApifyClient(session.userId, session.businessProfileId);
       if (!apify) throw new AppError("apify_not_connected", "Apify is not connected", 409);
+      requireConsoleCapability(apify, "Connect Apify Console to view Console notifications.");
       const notification = (await apify.listConsoleNotifications()).find(
         (candidate) => candidate._id === notificationId,
       );

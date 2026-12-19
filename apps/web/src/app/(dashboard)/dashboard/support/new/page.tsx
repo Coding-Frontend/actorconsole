@@ -51,19 +51,23 @@ export default async function NewSupportPage({
     actorName: string;
   } | null = null;
   if (actorId) {
-    const response = await authenticatedServerFetch(
-      `/actors/by-id/${encodeURIComponent(actorId)}?tab=manage`,
-    );
-    if (response.ok) {
-      const body = await response.json().catch(() => null);
-      const actor = body?.data?.actor ?? body?.data;
-      if (actor?.id === actorId)
-        relatedActor = {
-          id: actor.id,
-          apifyActorId: actor.apifyActorId,
-          title: actor.title ?? null,
-          actorName: actor.actorName,
-        };
+    try {
+      const response = await authenticatedServerFetch(
+        `/actors/by-id/${encodeURIComponent(actorId)}?tab=manage`,
+      );
+      if (response.ok) {
+        const body = await response.json().catch(() => null);
+        const actor = body?.data?.actor ?? body?.data;
+        if (actor?.id === actorId)
+          relatedActor = {
+            id: actor.id,
+            apifyActorId: actor.apifyActorId,
+            title: actor.title ?? null,
+            actorName: actor.actorName,
+          };
+      }
+    } catch {
+      // The Actor link is optional context; never block opening a ticket.
     }
   }
 

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getLogger, WORKSPACE_UPGRADE_PATH } from "@actorconsole/shared";
 import { auth } from "@/lib/auth";
 import { authenticatedServerFetch } from "@/lib/server-api";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,6 +20,8 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+
+const log = getLogger("web:dashboard");
 
 function getGreeting(name: string | null | undefined) {
   const hour = new Date().getHours();
@@ -67,14 +70,48 @@ export default async function DashboardOverviewPage() {
 }
 
 async function DashboardOverviewContent({ userName }: { userName: string | null | undefined }) {
-  const response = await authenticatedServerFetch("/account/dashboard-summary");
-  if (response.status === 409) {
-    const body = await response.clone().json().catch(() => null);
-    if (body?.error?.code === "workspace_required") redirect("/dashboard/onboarding");
+  let response: Response;
+  try {
+    response = await authenticatedServerFetch("/account/dashboard-summary");
+  } catch (error) {
+    log.warn({ error }, "Could not load dashboard summary from the API");
+    return <DashboardOverviewUnavailable />;
   }
-  if (!response.ok) throw new Error("Could not load dashboard summary from the API");
-  const body = await response.json();
-  const summary = body.data as DashboardSummary;
+
+  if (!response.ok) {
+    const errorBody = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    const code = typeof errorBody?.error?.code === "string" ? errorBody.error.code : null;
+    if (code === "workspace_required") redirect("/dashboard/onboarding");
+    if (code === "plan_usage_limit_exceeded") redirect(WORKSPACE_UPGRADE_PATH);
+    if (code === "apify_api_key_required") redirect("/dashboard/apify");
+    // Transient API outages should not show the generic crash screen.
+    if ([408, 429, 500, 502, 503, 504].includes(response.status)) {
+      log.warn({ status: response.status }, "Dashboard summary API is temporarily unavailable");
+      return <DashboardOverviewUnavailable />;
+    }
+    throw new Error(`Could not load dashboard summary from the API (${response.status})`);
+  }
+
+  const body = await response
+    .json()
+    .catch(() => null);
+  const rawSummary = body?.ok ? body.data : null;
+  if (
+    !rawSummary ||
+    typeof rawSummary !== "object" ||
+    typeof rawSummary.actorCount !== "number" ||
+    typeof rawSummary.publishingScheduleCount !== "number" ||
+    !Array.isArray(rawSummary.recentActors) ||
+    !rawSummary.credentialHealth ||
+    typeof rawSummary.credentialHealth !== "object"
+  ) {
+    log.warn({}, "Dashboard summary returned an unexpected response shape");
+    return <DashboardOverviewUnavailable />;
+  }
+  const summary = rawSummary as DashboardSummary;
   const { actorCount, publishingScheduleCount, recentActors } = summary;
   const usageCostTotal = Number(summary.usageCostTotal ?? 0);
   const queueCount = Number(summary.queueCounts?.total ?? 0);
@@ -356,6 +393,22 @@ async function DashboardOverviewContent({ userName }: { userName: string | null 
         </Card>
       </div>
     </div>
+  );
+}
+
+function DashboardOverviewUnavailable() {
+  return (
+    <section className="border-border/80 bg-card mx-auto max-w-lg rounded-sm border p-6 text-center shadow-sm sm:p-8">
+      <p className="type-kicker text-signal-orange">Overview temporarily unavailable</p>
+      <h2 className="font-display-tight mt-3 text-2xl">We couldn&apos;t load your overview</h2>
+      <p className="text-muted-foreground mt-2 text-sm leading-6">
+        The workspace service did not respond in time. Your account, sidebar links, and settings are
+        still available while we reconnect.
+      </p>
+      <Button variant="outline" size="sm" className="mt-5" asChild>
+        <a href="/dashboard">Try again</a>
+      </Button>
+    </section>
   );
 }
 

@@ -12,7 +12,13 @@ export async function refreshWorkspaceAudience(input: {
   });
   if (!workspace) throw new Error("Workspace is unavailable for audience synchronization");
   const apify = await getUserApifyClient(input.userId, input.businessProfileId);
-  if (!apify) throw new Error("Connect Apify to synchronize workspace audience");
+  const canListApi = apify
+    ? typeof apify.hasApiToken === "function"
+      ? apify.hasApiToken()
+      : true
+    : false;
+  if (!apify || !canListApi)
+    throw new Error("Connect an Apify API key to synchronize workspace audience");
   const audience = await collectWorkspaceAudience(apify);
   const updateAudience =
     audience.monthlyUsers !== null &&

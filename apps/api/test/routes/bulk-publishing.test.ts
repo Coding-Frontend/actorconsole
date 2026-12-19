@@ -2,8 +2,15 @@ import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { onErrorHandler } from "../../src/middleware/error.js";
 
-const { mockDb, mockApify, mockEnqueue, mockGetQueuedJob, mockAudit, mockAssertPlanFeature } =
-  vi.hoisted(() => ({
+const {
+  mockDb,
+  mockApify,
+  mockGetUserApifyClient,
+  mockEnqueue,
+  mockGetQueuedJob,
+  mockAudit,
+  mockAssertPlanFeature,
+} = vi.hoisted(() => ({
     mockDb: {
       actor: {
         findMany: vi.fn(),
@@ -48,11 +55,12 @@ const { mockDb, mockApify, mockEnqueue, mockGetQueuedJob, mockAudit, mockAssertP
     mockGetQueuedJob: vi.fn(),
     mockAudit: vi.fn(),
     mockAssertPlanFeature: vi.fn(),
+    mockGetUserApifyClient: vi.fn(),
   }));
 
 vi.mock("@actorconsole/db", () => ({ db: mockDb }));
 vi.mock("@actorconsole/apify", () => ({
-  getUserApifyClient: vi.fn().mockImplementation(async () => mockApify),
+  getUserApifyClient: (...args: unknown[]) => mockGetUserApifyClient(...args),
 }));
 vi.mock("../../src/lib/queue.js", () => ({
   enqueue: mockEnqueue,
@@ -134,6 +142,7 @@ describe("bulk publishing routes", () => {
     mockDb.bulkActorStatusOperation.update.mockResolvedValue({ id: "operation_1" });
     mockAudit.mockResolvedValue(undefined);
     mockEnqueue.mockResolvedValue("job_1");
+    mockGetUserApifyClient.mockResolvedValue(mockApify);
   });
 
   it("requires idempotency for MCP publishing mutations", async () => {
@@ -225,6 +234,21 @@ describe("bulk publishing routes", () => {
       }),
     );
     expect((await response.json()).data.items).toHaveLength(2);
+  });
+
+  it("rejects publishing inventory refresh for console-only connections", async () => {
+    mockGetUserApifyClient.mockResolvedValueOnce({
+      hasApiToken: () => false,
+      hasConsoleAuth: () => true,
+    });
+
+    const response = await buildApp().request("/inventory/refresh", { method: "POST" });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "apify_api_key_required", details: { link: "/dashboard/apify" } },
+    });
+    expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
   it("queues a deduplicated publishing inventory refresh without blocking on Apify", async () => {

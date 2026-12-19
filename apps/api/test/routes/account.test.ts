@@ -285,6 +285,31 @@ describe("account", () => {
         expect.objectContaining({ where: { id: "w1", userId: "user_test_1" } }),
       );
     });
+    it("returns lightweight Actor options for keyword research", async () => {
+      mockSession.businessProfileId = "w1";
+      mockDb.actor.findMany.mockResolvedValueOnce([
+        { id: "actor_1", title: "Maps", actorName: "maps", username: "owner" },
+      ]);
+
+      const response = await buildApp().request("/actor-options");
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: [{ id: "actor_1", title: "Maps", actorName: "maps", username: "owner" }],
+      });
+      expect(mockDb.actor.findMany).toHaveBeenCalledWith({
+        where: { userId: "user_test_1", businessProfileId: "w1", apifyRemovedAt: null },
+        orderBy: { updatedAt: "desc" },
+        select: { id: true, title: true, actorName: true, username: true },
+      });
+    });
+    it("returns an empty Actor option list before a workspace exists", async () => {
+      const response = await buildApp().request("/actor-options");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true, data: [] });
+      expect(mockDb.actor.findMany).not.toHaveBeenCalled();
+    });
     it("limits scope discovery to actor identifiers owned by the selected workspace", async () => {
       mockSession.businessProfileId = "w1";
       mockDb.actor.findMany.mockResolvedValue([

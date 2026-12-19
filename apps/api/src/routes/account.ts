@@ -571,6 +571,20 @@ export const accountRoutes = new Hono<AppEnv>()
     ]);
     return c.json({ ok: true, data: { items, total, page, limit } });
   })
+  .get("/actor-options", async (c) => {
+    const session = c.get("session");
+    if (!session.businessProfileId) return c.json({ ok: true, data: [] });
+    const actors = await db.actor.findMany({
+      where: {
+        userId: session.userId,
+        businessProfileId: session.businessProfileId,
+        apifyRemovedAt: null,
+      },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, title: true, actorName: true, username: true },
+    });
+    return c.json({ ok: true, data: actors });
+  })
 
   .get("/navigation-status", async (c) => {
     const session = c.get("session");

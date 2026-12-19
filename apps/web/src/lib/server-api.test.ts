@@ -42,6 +42,26 @@ describe("authenticatedServerFetch", () => {
     expect((requestInit.headers as Headers).get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("retries transient network failures for idempotent reads", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await authenticatedServerFetch("/account/dashboard-summary");
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not replay mutation requests after a network failure", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      authenticatedServerFetch("/actors/sync", { method: "POST" }),
+    ).rejects.toThrow("fetch failed");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("does not replay mutation requests", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

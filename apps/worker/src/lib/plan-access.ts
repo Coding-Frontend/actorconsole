@@ -21,7 +21,14 @@ export async function assertWorkspacePlanAccess(userId: string, businessProfileI
     Date.now() - profile.planUsageCheckedAt.getTime() > 5 * 60_000
   ) {
     const apify = await getUserApifyClient(userId, businessProfileId);
-    if (!apify) throw new UnrecoverableError("Connect an Apify API key to verify workspace usage");
+    const canListApi = apify
+      ? typeof apify.hasApiToken === "function"
+        ? apify.hasApiToken()
+        : true
+      : false;
+    if (!apify || !canListApi) {
+      throw new UnrecoverableError("Connect an Apify API key to verify workspace usage");
+    }
     const audience = await collectWorkspaceAudience(apify);
     const updateAudience =
       audience.monthlyUsers !== null &&

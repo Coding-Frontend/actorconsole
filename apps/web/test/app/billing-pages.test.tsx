@@ -118,8 +118,18 @@ describe("billing pages", () => {
   });
   it("surfaces API errors instead of reporting no payments", async () => {
     mocks.fetch.mockResolvedValue(new Response("Unavailable", { status: 503 }));
-    await expect(PaymentHistoryPage({ searchParams: Promise.resolve({}) })).rejects.toThrow(
-      "Could not load payment history",
+    render(await PaymentHistoryPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText("Payment history is temporarily unavailable")).toBeTruthy();
+    expect(screen.queryByText("No payments yet.")).toBeNull();
+  });
+  it("returns new accounts to onboarding when payment history needs a workspace", async () => {
+    mocks.fetch.mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: "workspace_required" } }), { status: 409 }),
+    );
+    await expect(
+      PaymentHistoryPage({ searchParams: Promise.resolve({ page: "2" }) }),
+    ).rejects.toThrow(
+      `REDIRECT:/dashboard/onboarding?callbackUrl=${encodeURIComponent("/dashboard/billing/history?page=2&limit=25")}`,
     );
   });
   it.each(["/dashboard/billing/history", "/dashboard/settings/billing/history"])(

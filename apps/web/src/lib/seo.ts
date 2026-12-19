@@ -15,25 +15,31 @@ export function absoluteUrl(path: string): string {
   return new URL(path, `${SITE_URL}/`).toString();
 }
 
-export type SocialImage =
-  | "home"
-  | "features"
-  | "pricing"
-  | "customers"
-  | "research"
-  | "builders"
-  | "actors"
-  | "compare"
-  | "seo"
-  | "calculator"
-  | "blog"
-  | "changelog"
-  | "docs"
-  | "about"
-  | "contact"
-  | "faq"
-  | "status"
-  | "legal";
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+
+export const SOCIAL_IMAGES = [
+  "home",
+  "features",
+  "pricing",
+  "customers",
+  "research",
+  "builders",
+  "actors",
+  "compare",
+  "seo",
+  "calculator",
+  "blog",
+  "changelog",
+  "docs",
+  "about",
+  "contact",
+  "faq",
+  "status",
+  "legal",
+] as const;
+
+export type SocialImage = (typeof SOCIAL_IMAGES)[number];
 
 type PageMetadata = {
   title: string;
@@ -95,9 +101,14 @@ export function createPageMetadata({
   const imageUrl = socialImageUrl(image, coverImage);
   const socialImage = {
     url: imageUrl,
+    // Link previews such as WhatsApp and Facebook look for the secure image URL
+    // explicitly when the page is served over HTTPS.
+    ...(imageUrl.startsWith("https://") ? { secureUrl: imageUrl } : {}),
     alt: fullTitle,
     // CMS covers can have other dimensions and formats.
-    ...(imageUrl === fallback ? { width: 1200, height: 630, type: "image/png" } : {}),
+    ...(imageUrl === fallback
+      ? { width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, type: "image/png" }
+      : {}),
   };
 
   return {

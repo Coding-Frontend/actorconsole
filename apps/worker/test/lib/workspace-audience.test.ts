@@ -18,7 +18,7 @@ describe("background workspace audience refresh", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findFirst.mockResolvedValue({ id: "w1", apifyMonthlyUsers: null });
-    getClient.mockResolvedValue({});
+    getClient.mockResolvedValue({ hasApiToken: () => true });
     collect.mockResolvedValue({ actorCount: 646, monthlyUsers: 12000, monthlyUsersComplete: true });
   });
   it("persists Pro-sized portfolios without changing their subscription", async () => {
@@ -52,6 +52,12 @@ describe("background workspace audience refresh", () => {
     findFirst.mockResolvedValue(null);
     await expect(refreshWorkspaceAudience(workspace)).rejects.toThrow("Workspace is unavailable");
     expect(getClient).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+  it("does not contact Apify for console-only credentials", async () => {
+    getClient.mockResolvedValue({ hasApiToken: () => false });
+    await expect(refreshWorkspaceAudience(workspace)).rejects.toThrow("API key");
+    expect(collect).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
   });
 });
