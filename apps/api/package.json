@@ -27,7 +27,7 @@
     "bullmq": "^5.79.2",
     "cron-parser": "^5.10.6",
     "dodopayments": "2.63.0",
-    "hono": "^4.13.19",
+    "hono": "^4.13.26",
     "ioredis": "^5.11.1",
     "libphonenumber-js": "1.13.16",
     "nodemailer": "10.6.0",
