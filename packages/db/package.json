@@ -22,13 +22,13 @@
   "dependencies": {
     "@actorconsole/shared": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/core": "^3.1.1",
+    "@opentelemetry/core": "^3.2.0",
     "@prisma/client": "^6.19.3"
   },
   "devDependencies": {
     "@actorconsole/config": "workspace:*",
     "prisma": "^6.19.3",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^4.1.11"
   },
