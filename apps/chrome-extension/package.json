@@ -17,11 +17,11 @@
   },
   "devDependencies": {
     "@actorconsole/config": "workspace:*",
-    "@types/chrome": "^0.3.7",
+    "@types/chrome": "^0.3.10",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.11"
   },
